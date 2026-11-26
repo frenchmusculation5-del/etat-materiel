@@ -1,0 +1,360 @@
+{
+  "_aide": "Catalogue du matériel, rempli depuis Claude Code. L'application le récupère quand elle est en ligne (onglet Matériel > Synchro). Un appareil = une entrée avec son propre code (celui du QR code, ou à défaut le numéro de la maquette / du matériel). cat : pc, automate, maquette, ihm, reseau, cable, autre. photo : chemin d'une image de référence dans le dossier photos/.",
+  "items": [
+    {
+      "code": "AUT-S7-1200",
+      "name": "Automate Siemens S7-1200 CPU 1214C AC/DC/Rly",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Réf. 6ES7 214-1BG40-0XB0. PROFINET X1. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "AUT-M340",
+      "name": "Automate Schneider Modicon M340 (rack du poste)",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Rack BMX XBP 0600, alim BMX CPS 2000, CPU BMX P34 1000, BMX NOE 0110, BMX DDI 1602, BMX DRA 1605. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "PLATEAU-14",
+      "name": "Maquette plateau V2 « Plateau N°14 »",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "PLATEAU N°14",
+      "location": "",
+      "notes": "Plateau tournant, vérins, liste d'E/S « I-Q maquette Plat V2 ». Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU3-1",
+      "name": "Maquette plateau V3 « N°1 PLATEAU 3 »",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "N°1 PLATEAU 3",
+      "location": "",
+      "notes": "Plateau tournant, vérin sans tige, vérin rotatif, liste d'E/S « I-Q maquette plat V3 ». Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/PLATEAU3-1.jpg"
+    },
+    {
+      "code": "OR 24020001",
+      "name": "Banc hydraulique PERFO (banc didactique connecté)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "OR 24020001",
+      "location": "",
+      "notes": "Saint-Malo Hydraulique (réseau RFH), 06/2026. 550 kg, moteur 2,2 kW. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/OR-24020001.jpg"
+    },
+    {
+      "code": "HYD-BANC-FORMATION",
+      "name": "Banc hydraulique de formation",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "À confirmer : connu seulement par ses photos, c'est peut-être le banc PERFO. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/HYD-BANC-FORMATION.jpg"
+    },
+    {
+      "code": "MEC-PROFILE-AMSM",
+      "name": "Maquette profilé AMSM (chaîne, courroie, tendeur)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Châssis profilé alu 40x40, moteur triphasé ABB, poulies SPZ. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/MEC-PROFILE-AMSM.jpg"
+    },
+    {
+      "code": "MEC-PALIER-SKF",
+      "name": "Banc de paliers SKF SNL 511-609 (roulement 22211 EK, manchon H311)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/MEC-PALIER-SKF.jpg"
+    },
+    {
+      "code": "MEC-LIGNAGE",
+      "name": "Banc de lignage et ligneur laser SKF TKSA 11",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/MEC-LIGNAGE.jpg"
+    },
+    {
+      "code": "MEC-DIFFERENTIEL",
+      "name": "Différentiel et comparateur",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/MEC-DIFFERENTIEL.jpg"
+    },
+    {
+      "code": "MEC-POMPES",
+      "name": "Pompes centrifuges et boîte de vitesses",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Regroupe plusieurs éléments : à détailler en fiches séparées si besoin. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/MEC-POMPES.jpg"
+    },
+    {
+      "code": "E-126621",
+      "name": "Cellule robot FANUC LR Mate 200iD/4S (6 axes)",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "E-126621",
+      "location": "",
+      "notes": "Baie R-30iB Mate, caméra iRVision. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "ERM-PP30",
+      "name": "Polyprod PP30 / PP38 (dosage et vissage)",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERM / ERMAFLEX",
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "ERM-PF30",
+      "name": "Contrôle pondéral PF30",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERM / ERMAFLEX",
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "ERM-RO10",
+      "name": "Robot 6 axes ERMAFLEX RO10",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERM / ERMAFLEX",
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "ERM-PALETTISEUR",
+      "name": "Palettiseur",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERM / ERMAFLEX",
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "ERM-EB30",
+      "name": "Encartonneuse EB30",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERM / ERMAFLEX",
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "ERM-RE50",
+      "name": "Regroupement-encaissage RE50 / RE51",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERM / ERMAFLEX",
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "RSX-SPIDER",
+      "name": "Switch Hirschmann SPIDER III (5 et 8 ports)",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "Machines de la ligne ERMAFLEX",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Plusieurs exemplaires : quantité à préciser."
+    },
+    {
+      "code": "RSX-ETZ410",
+      "name": "Coupleur Ethernet Schneider TSX ETZ 410",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "PP32, PF10, AC50, BA20, BO40, PT10",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Plusieurs exemplaires : quantité à préciser."
+    },
+    {
+      "code": "RSX-G120",
+      "name": "Variateur SINAMICS G120, CU240E-2 PN",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+    },
+    {
+      "code": "RSX-CP243",
+      "name": "Module Ethernet Siemens CP 243-1",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "PF30, AS50",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+    },
+    {
+      "code": "RSX-NL50",
+      "name": "Passerelle netLINK NL 50-MPI",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "PM80",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+    },
+    {
+      "code": "RSX-SM1278",
+      "name": "Maître IO-Link Siemens SM 1278",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "Poste IO-Link",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+    },
+    {
+      "code": "RSX-AC1305",
+      "name": "Passerelle AS-i / Profibus ifm AC1305",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+    },
+    {
+      "code": "RSX-ARDUINO",
+      "name": "Maquette Arduino + DHT11 + RS-485 (Modbus)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+    },
+    {
+      "code": "RSX-PCVUE",
+      "name": "Poste de supervision PCVue (UC20)",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "Ligne ERMAFLEX",
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Clé de licence PCVue à brancher avant de lancer l'application."
+    },
+    {
+      "code": "REG-PRESSION",
+      "name": "Maquette régulation : poste pression",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "SLC 5/04, convertisseur I/P, vanne, cuve. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/REG-PRESSION.jpg"
+    },
+    {
+      "code": "REG-TEMPERATURE",
+      "name": "Maquette régulation : poste température",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Cylindre chauffé, régulateur Eurotherm chaud / froid. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/REG-TEMPERATURE.jpg"
+    },
+    {
+      "code": "ELEC-PLATINE",
+      "name": "Maquette électrotechnique (platine deux sens de marche)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/ELEC-PLATINE.jpg"
+    },
+    {
+      "code": "HAB-ARMOIRE",
+      "name": "Armoire habilitation électrique",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "USI-S3018",
+      "name": "Fraiseuse CN de gravure S3018",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Courses 300 x 180 x 45 mm. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "USI-FAUX-ROND",
+      "name": "Banc de contrôle de faux-rond au comparateur",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/USI-FAUX-ROND.jpg"
+    },
+    {
+      "code": "IOL-MALLETTE",
+      "name": "Mallette IO-Link (maître ifm AL1324)",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Maître AL1324 DataLine IP67, 4 ports, EtherNet/IP. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "IOL-AL1304",
+      "name": "Maître IO-Link ifm AL1304",
+      "cat": "reseau",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "IOL-KG6000",
+      "name": "Capteur capacitif ifm KG6000",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "IOL-DV2121",
+      "name": "Verrine ifm DV2121",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+    },
+    {
+      "code": "IOL-O5D100",
+      "name": "Capteur optique de distance ifm O5D100",
+      "cat": "autre",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+    }
+  ]
+}
