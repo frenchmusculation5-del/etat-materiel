@@ -46,7 +46,8 @@
       "qty": 1,
       "serial": "OR 24020001",
       "location": "",
-      "notes": "Saint-Malo Hydraulique (réseau RFH), 06/2026. 550 kg, moteur 2,2 kW. Fiche reprise d'Atelier Schémas."
+      "notes": "Saint-Malo Hydraulique (réseau RFH), 06/2026. 550 kg, moteur 2,2 kW. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/OR-24020001.jpg"
     },
     {
       "code": "HYD-BANC-FORMATION",
@@ -55,7 +56,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "À confirmer : connu seulement par ses photos, c'est peut-être le banc PERFO. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : connu seulement par ses photos, c'est peut-être le banc PERFO. Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/HYD-BANC-FORMATION.jpg"
     },
     {
       "code": "MEC-PROFILE-AMSM",
