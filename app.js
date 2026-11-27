@@ -31,18 +31,52 @@ const STATES = {
   hs: { label: 'Hors service', cls: 'bad' },
   manquant: { label: 'Manquant', cls: 'bad' }
 };
+/* Les étapes d'une formation. Avec passage par le box : prise, début, fin, dépose. Sinon : début, fin. */
 const PHASES = {
-  debut: { label: 'Début de formation', short: 'Début' },
-  fin: { label: 'Fin de formation', short: 'Fin' }
+  prise: { label: 'Prise au box', short: 'Prise', title: 'Prise au box', act: 'la prise au box', qty: 'Quantité prise au box', photoSet: 'photoPrise',
+    hint: 'Pointez ce qui sort du box, puis photographiez le rangement dans la caisse du véhicule.' },
+  debut: { label: 'Début de formation', short: 'Début', title: 'État des lieux de début', act: 'le début de formation', qty: 'Quantité sortie', photoSet: 'photoDebut',
+    hint: 'Quantité, état et photo de chaque matériel au début de la formation.' },
+  fin: { label: 'Fin de formation', short: 'Fin', title: 'État des lieux de fin', act: 'la fin de formation', qty: 'Quantité de retour', photoSet: 'photoFin',
+    hint: 'Recomptez et photographiez tout ce qui a été sorti au début.' },
+  depose: { label: 'Dépose au box', short: 'Dépose', title: 'Dépose au box', act: 'la dépose au box', qty: 'Quantité déposée au box', photoSet: 'photoDepose',
+    hint: 'Photographiez le rangement dans la caisse au retour, puis pointez ce qui rentre au box.' }
 };
+/* Photos d'ensemble demandées à une étape, en plus des photos de chaque matériel. */
+const PROOFS = {
+  prise: [{ key: 'vehicule', pos: 'after', req: 'photoVehicule', label: 'Rangement dans la caisse du véhicule', short: 'Caisse au départ',
+    hint: 'Portes ouvertes, tout le chargement visible : on doit voir comment le matériel est rangé et calé.' }],
+  depose: [
+    { key: 'vehicule', pos: 'before', req: 'photoVehicule', label: 'Rangement dans la caisse au retour', short: 'Caisse au retour',
+      hint: 'À faire avant de quitter le lieu de formation, une fois le véhicule rechargé.' },
+    { key: 'box', pos: 'after', req: '', label: 'Matériel rangé dans le box', short: 'Box après dépose',
+      hint: 'Une fois tout remis à sa place.' }]
+};
+const RANGEMENT = [
+  'Matériel calé, rien ne peut glisser ni basculer',
+  'Charges lourdes en bas, matériel fragile au-dessus',
+  'PC et écrans protégés (housse ou mallette)',
+  'Câbles et petits accessoires regroupés dans leur bac',
+  'Portes fermées à clé, rien de visible depuis l\'extérieur'
+];
 const PHOTO_MAX = 1100; // plus grand côté des photos, en pixels
-const DEFAULT_SETTINGS = { org: '', trainer: '', manager: '', managerEmail: '', photoDebut: true, photoFin: true, seq: 1, catalogueStamp: '' };
+const DEFAULT_SETTINGS = { org: '', trainer: '', manager: '', managerEmail: '', photoDebut: true, photoFin: true, photoPrise: false, photoDepose: false, photoVehicule: true, defPrise: true, defDepose: true,
+  boxPlace: '', vehicle: '', seq: 1, catalogueStamp: '' };
 
 const ICON = {
   scan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>',
   cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>',
-  pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6"/></svg>'
+  pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  box: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>',
+  van: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h11v9H2zM13 10h4l4 3v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l11 7-11 7z"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>'
 };
+const PHASE_ICON = { prise: 'box', debut: 'play', fin: 'flag', depose: 'box' };
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* pas de vibreur */ } };
 
 /* ================= Utilitaires ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -100,7 +134,46 @@ function save() {
 }
 
 /* ================= Modèle ================= */
-const newPhase = () => ({ status: 'todo', startedAt: null, doneAt: null, geo: null, signature: null, signer: '', checks: {} });
+const newPhase = () => ({ status: 'todo', startedAt: null, doneAt: null, geo: null, signature: null, signer: '', checks: {}, shots: {}, rangement: { checks: [], note: '' } });
+const ALL_PHASES = ['prise', 'debut', 'fin', 'depose'];
+/* La prise et la dépose au box sont deux options indépendantes : on peut garder le matériel d'une semaine sur l'autre. */
+const phasesOf = s => ALL_PHASES.filter(ph => ph === 'prise' ? s.prise : ph === 'depose' ? s.depose : true);
+/* Une option se change tant que son étape n'a pas commencé (et, pour la prise, tant que le début non plus). */
+const canToggle = (s, ph) => s.phases[ph].status === 'todo' && (ph !== 'prise' || s.phases.debut.status === 'todo');
+const usesBox = s => !!(s.prise || s.depose);
+const prevPhase = (s, ph) => { const a = phasesOf(s), i = a.indexOf(ph); return i > 0 ? a[i - 1] : null; };
+const nextPhase = (s, ph) => { const a = phasesOf(s), i = a.indexOf(ph); return i >= 0 && i < a.length - 1 ? a[i + 1] : null; };
+const phaseLocked = (s, ph) => { const pv = prevPhase(s, ph); return pv ? s.phases[pv].status !== 'done' : !s.lines.length; };
+const phasePlace = (s, ph) => (ph === 'prise' || ph === 'depose') ? (s.boxPlace || 'Box') : placeOf(s);
+/* Complète une formation enregistrée par une ancienne version : étapes et champs ajoutés depuis. */
+function fixSession(s) {
+  s.phases = s.phases || {}; s.lines = s.lines || [];
+  if (s.prise === undefined) s.prise = !!s.box;
+  if (s.depose === undefined) s.depose = !!s.box;
+  delete s.box;
+  for (const ph of ALL_PHASES) {
+    const p = s.phases[ph] = s.phases[ph] || newPhase();
+    p.checks = p.checks || {}; p.shots = p.shots || {}; p.rangement = p.rangement || { checks: [], note: '' };
+  }
+  return s;
+}
+const shotsOf = (p, key) => (p.shots && p.shots[key]) || [];
+/* Sans dépose, le matériel reste souvent dans le véhicule : on propose alors (sans l'imposer) la photo de la caisse en fin de formation. */
+const PROOF_KEPT = [{ key: 'vehicule', pos: 'after', req: '', label: 'Matériel conservé : rangement dans la caisse du véhicule', short: 'Caisse en fin de formation',
+  hint: 'Si le matériel reste dans le véhicule jusqu\'à la prochaine formation.' }];
+const proofsOf = (s, ph) => phasesOf(s).includes(ph) && PROOFS[ph] ? PROOFS[ph]
+  : ph === 'fin' && !s.depose && (s.prise || String(s.vehicle || '').trim()) ? PROOF_KEPT : [];
+const proofRequired = pf => !!(pf.req && S.settings[pf.req]);
+function proofIssues(s, ph) {
+  const out = [], p = s.phases[ph];
+  for (const pf of proofsOf(s, ph)) {
+    if (!proofRequired(pf)) continue;
+    if (pf.key === 'vehicule' && !String(s.vehicle || '').trim()) out.push('le véhicule utilisé');
+    if (!shotsOf(p, pf.key).length) out.push(`la photo « ${pf.label} »`);
+  }
+  return out;
+}
+const vehicles = () => [...new Set([S.settings.vehicle, ...S.sessions.map(x => x.vehicle)].map(v => String(v || '').trim()).filter(Boolean))];
 /* Un matériel se retrouve par le code de son étiquette, ou à défaut par son numéro de série / de maquette. */
 const findByCode = code => { const c = norm(code); return c ? (S.items.find(i => norm(i.code) === c) || S.items.find(i => norm(i.serial) === c)) : null; };
 const makeLine = (it, qty) => ({ itemId: it.id, qty, name: it.name, cat: it.cat, serial: it.serial, code: it.code });
@@ -117,16 +190,18 @@ function lineInfo(l) {
 /* Photo de référence d'un matériel : une image du dossier photos/ fournie par le catalogue. */
 const safePhoto = p => /^photos\/[\w.-]+\.(jpe?g|png|webp)$/i.test(String(p || '')) ? String(p) : '';
 const refPhoto = (p, cls = 'ref-photo') => safePhoto(p) ? `<img class="${cls}" src="${esc(p)}" alt="Photo de référence" onerror="this.hidden=true">` : '';
+/* Quantité attendue à une étape : celle constatée à l'étape précédente, à défaut celle prévue. */
 function expectedQty(s, ph, l) {
-  if (ph === 'debut') return l.qty;
-  const d = s.phases.debut.checks[l.itemId];
-  return d && d.qty != null ? d.qty : l.qty;
+  const a = phasesOf(s);
+  for (let i = a.indexOf(ph) - 1; i >= 0; i--) { const c = s.phases[a[i]].checks[l.itemId]; if (c && c.qty != null) return c.qty; }
+  return l.qty;
 }
 function getCheck(s, ph, itemId, create) {
   const p = s.phases[ph];
   if (!p.checks[itemId] && create) {
     const l = s.lines.find(x => x.itemId === itemId);
-    p.checks[itemId] = { qty: ph === 'debut' && l ? l.qty : null, state: null, defects: [], note: '', photos: [], scannedAt: null, at: null };
+    // À l'aller la quantité attendue est proposée d'office ; au retour il faut recompter.
+    p.checks[itemId] = { qty: (ph === 'prise' || ph === 'debut') && l ? expectedQty(s, ph, l) : null, state: null, defects: [], note: '', photos: [], scannedAt: null, at: null };
   }
   return p.checks[itemId];
 }
@@ -137,7 +212,7 @@ function checkStatus(s, ph, l) {
   if (c.qty == null) issues.push('quantité');
   if (!c.state) issues.push('état');
   if ((c.state === 'defaut' || c.state === 'hs') && !c.defects.length && !c.note.trim()) issues.push('défaut à préciser');
-  const needPhoto = ph === 'debut' ? S.settings.photoDebut : S.settings.photoFin;
+  const needPhoto = !!S.settings[PHASES[ph].photoSet];
   if (needPhoto && c.state !== 'manquant' && !c.photos.length) issues.push('photo');
   return { kind: issues.length ? 'incomplete' : 'done', issues, c };
 }
@@ -145,14 +220,24 @@ function phaseProgress(s, ph) {
   return { done: s.lines.filter(l => checkStatus(s, ph, l).kind === 'done').length, total: s.lines.length };
 }
 function sessStatus(s) {
-  if (s.phases.fin.status === 'done') return { label: 'Clôturée', cls: 'ok' };
-  if (s.phases.debut.status === 'done') return { label: 'En cours', cls: 'info' };
-  if (s.phases.debut.status === 'open') return { label: 'Début en cours', cls: 'warn' };
-  return { label: 'À démarrer', cls: 'todo' };
+  const phs = phasesOf(s), i = phs.findIndex(ph => s.phases[ph].status !== 'done');
+  if (i < 0) return { label: 'Clôturée', cls: 'ok' };
+  if (s.phases[phs[i]].status === 'open') return { label: PHASES[phs[i]].short + ' en cours', cls: 'warn' };
+  return i === 0 ? { label: 'À démarrer', cls: 'todo' } : { label: 'En cours', cls: 'info' };
+}
+/* Avancement global d'une formation, de 0 à 100 : chaque étape pèse autant. */
+function sessPercent(s) {
+  const phs = phasesOf(s);
+  const sum = phs.reduce((t, ph) => { const p = s.phases[ph], pr = phaseProgress(s, ph); return t + (p.status === 'done' ? 1 : pr.total ? pr.done / pr.total * 0.9 : 0); }, 0);
+  return Math.round(sum / phs.length * 100);
 }
 function sessionPhotoIds(s) {
   const ids = [];
-  for (const ph of ['debut', 'fin']) for (const c of Object.values(s.phases[ph].checks)) ids.push(...c.photos);
+  for (const ph of ALL_PHASES) {
+    const p = s.phases[ph]; if (!p) continue;
+    for (const c of Object.values(p.checks || {})) ids.push(...c.photos);
+    for (const a of Object.values(p.shots || {})) ids.push(...a);
+  }
   return ids;
 }
 
@@ -419,110 +504,160 @@ function viewHome() {
   const list = [...S.sessions].sort((a, b) => (b.dateStart || '').localeCompare(a.dateStart || '') || b.createdAt - a.createdAt);
   if (!list.length) {
     return `<div class="card empty">
+      <div class="empty-ico">${ICON.list}</div>
       <h2>Aucune formation pour l'instant</h2>
-      <p class="muted">Créez une formation, choisissez le matériel qui sort, puis faites l'état des lieux au début et à la fin. Le rapport PDF se construit tout seul.</p>
+      <p class="muted">Créez une formation, choisissez le matériel qui sort du box, puis suivez les étapes : prise au box, début, fin et dépose. Le rapport PDF se construit tout seul.</p>
       <button class="btn primary big block" data-act="session-new">Créer une formation</button>
       ${S.items.length ? '' : '<button class="btn ghost block" data-act="demo">Charger un exemple pour essayer</button>'}
     </div>`;
   }
   return `<div class="stack">${list.map(s => {
-    const st = sessStatus(s), pd = phaseProgress(s, 'debut'), pf = phaseProgress(s, 'fin');
-    return `<a class="card stack tight" href="#/f/${s.id}">
+    const st = sessStatus(s), pct = sessPercent(s);
+    const dots = phasesOf(s).map(ph => {
+      const p = s.phases[ph], pr = phaseProgress(s, ph);
+      return `<span class="dot ${p.status}"><i></i>${PHASES[ph].short}${p.status === 'open' ? ` ${pr.done}/${pr.total}` : ''}</span>`;
+    }).join('');
+    return `<a class="card sess stack tight" href="#/f/${s.id}">
       <div class="row between"><div class="card-title grow">${esc(s.title)}</div><span class="chip ${st.cls}">${st.label}</span></div>
       <div class="muted small">${esc([placeOf(s), periodOf(s)].filter(Boolean).join(' · '))}</div>
-      <div class="row small muted num"><span>${s.lines.length} matériel(s)</span><span>Début ${pd.done}/${pd.total}</span><span>Fin ${pf.done}/${pf.total}</span></div>
+      <div class="progress slim"><i style="width:${pct}%"></i></div>
+      <div class="dots">${dots}<span class="dots-end muted num">${s.lines.length} matériel(s)</span></div>
     </a>`;
   }).join('')}</div>
   <button class="fab" data-act="session-new">+ Nouvelle formation</button>`;
 }
 
 function viewSession(s) {
-  const d = s.phases.debut, f = s.phases.fin;
-  const pd = phaseProgress(s, 'debut'), pf = phaseProgress(s, 'fin');
-  const total = s.lines.reduce((a, l) => a + l.qty, 0);
-  const has = s.lines.length > 0;
-  const phaseBtn = (ph, p, pr, locked) => {
-    if (locked) return '';
+  const phs = phasesOf(s), first = s.phases[phs[0]], last = s.phases[phs[phs.length - 1]];
+  const total = s.lines.reduce((a, l) => a + l.qty, 0), has = s.lines.length > 0;
+  const noReport = first.status !== 'done', allDone = last.status === 'done';
+  const cur = phs.find(ph => s.phases[ph].status !== 'done');
+  const st = sessStatus(s), pct = sessPercent(s);
+  const step = (n, cls, title, hint, action) => `<div class="step ${cls}"><div class="step-n">${/\bdone\b/.test(cls) ? ICON.check : /\blocked\b/.test(cls) ? ICON.lock : n}</div><div class="grow stack tight">
+      <h3>${title}</h3><p class="muted small">${hint}</p>${action || ''}</div></div>`;
+  const steps = phs.map((ph, i) => {
+    const p = s.phases[ph], pr = phaseProgress(s, ph), locked = phaseLocked(s, ph), pv = prevPhase(s, ph);
+    const isCur = ph === cur && !locked;
+    const hint = p.status === 'done' ? `Validé le ${fmtDT(p.doneAt)} par ${esc(p.signer)}.`
+      : locked && pv ? `Disponible quand l'étape « ${PHASES[pv].short} » est validée.` : esc(PHASES[ph].hint);
     const label = p.status === 'done' ? 'Consulter' : p.status === 'open' ? `Continuer (${pr.done}/${pr.total})` : 'Commencer';
-    return `<a class="btn ${p.status === 'done' ? '' : 'primary'} block" href="#/f/${s.id}/${ph}">${label}</a>`;
-  };
-  const lockDebut = !has, lockFin = d.status !== 'done';
+    const bar = p.status === 'open' && pr.total ? `<div class="progress slim"><i style="width:${Math.round(pr.done / pr.total * 100)}%"></i></div>` : '';
+    // La prise et la dépose se retirent d'un geste tant qu'elles n'ont pas commencé.
+    const skip = (ph === 'prise' || ph === 'depose') && canToggle(s, ph)
+      ? `<button class="btn ghost small block" data-act="phase-skip" data-ph="${ph}">${ph === 'prise' ? 'J\'ai déjà le matériel : pas de prise au box' : 'Je garde le matériel : pas de dépose au box'}</button>` : '';
+    return step(i + 2, `${p.status === 'done' ? 'done' : ''} ${locked ? 'locked' : ''} ${isCur ? 'current' : ''}`, PHASES[ph].title, hint,
+      (locked ? '' : bar + `<a class="btn ${isCur ? 'primary' : ''} block" href="#/f/${s.id}/${ph}">${label}</a>`) + skip);
+  }).join('');
+  const addBack = ['prise', 'depose'].filter(ph => !s[ph] && canToggle(s, ph))
+    .map(ph => `<button class="btn ghost small" data-act="phase-add" data-ph="${ph}">+ ${ph === 'prise' ? 'Ajouter une prise au box' : 'Ajouter une dépose au box'}</button>`).join('');
   return `<div class="stack">
-    <div class="card stack tight">
-      <div class="row between"><h2 class="grow">${esc(s.title)}</h2><span class="chip ${sessStatus(s).cls}">${sessStatus(s).label}</span></div>
+    <div class="card hero stack tight">
+      <div class="row between"><h2 class="grow">${esc(s.title)}</h2><span class="chip ${st.cls}">${st.label}</span></div>
+      <div class="progress slim"><i style="width:${pct}%"></i></div>
       <dl class="info">
         <dt>Lieu</dt><dd>${esc(placeOf(s)) || '—'}</dd>
         <dt>Dates</dt><dd>${esc(periodOf(s)) || '—'}</dd>
+        ${usesBox(s) ? `<dt>Dépôt</dt><dd>${esc(s.boxPlace) || '—'}</dd>` : ''}
+        ${usesBox(s) || s.vehicle ? `<dt>Véhicule</dt><dd>${esc(s.vehicle) || '—'}</dd>` : ''}
+        <dt>Box</dt><dd>${s.prise && s.depose ? 'Prise et dépose' : s.prise ? 'Prise seule, matériel conservé ensuite' : s.depose ? 'Dépose seule, matériel déjà sorti' : 'Sans passage au box'}</dd>
         <dt>Formateur</dt><dd>${esc(s.trainer) || '—'}</dd>
         <dt>Responsable</dt><dd>${esc([s.manager, s.managerEmail].filter(Boolean).join(' · ')) || '—'}</dd>
       </dl>
       <div class="row"><button class="btn" data-act="session-edit">Modifier</button></div>
     </div>
 
-    <div class="card stack">
-      <div class="step ${has ? 'done' : ''}"><div class="step-n">1</div><div class="grow stack tight">
-        <h3>Matériel sorti</h3>
-        <p class="muted small">${has ? `${s.lines.length} référence(s), ${total} pièce(s) au total.` : 'Choisissez ce qui part en formation.'}</p>
-        ${d.status === 'done' ? '<p class="muted small">Liste verrouillée : le début de formation est validé.</p>' : `<button class="btn ${has ? '' : 'primary'} block" data-act="pick">${has ? 'Modifier la liste' : 'Choisir le matériel'}</button>`}
-      </div></div>
-
-      <div class="step ${d.status === 'done' ? 'done' : ''} ${lockDebut ? 'locked' : ''}"><div class="step-n">2</div><div class="grow stack tight">
-        <h3>État des lieux de début</h3>
-        <p class="muted small">${d.status === 'done' ? `Validé le ${fmtDT(d.doneAt)} par ${esc(d.signer)}.` : 'Quantité, état et photo de chaque matériel à la sortie.'}</p>
-        ${phaseBtn('debut', d, pd, lockDebut)}
-      </div></div>
-
-      <div class="step ${f.status === 'done' ? 'done' : ''} ${lockFin ? 'locked' : ''}"><div class="step-n">3</div><div class="grow stack tight">
-        <h3>État des lieux de fin</h3>
-        <p class="muted small">${f.status === 'done' ? `Validé le ${fmtDT(f.doneAt)} par ${esc(f.signer)}.` : lockFin ? 'Disponible quand le début est validé.' : 'Recomptez et photographiez tout ce qui a été sorti au début.'}</p>
-        ${phaseBtn('fin', f, pf, lockFin)}
-      </div></div>
-
-      <div class="step ${lockFin ? 'locked' : ''}"><div class="step-n">4</div><div class="grow stack tight">
-        <h3>Rapport PDF</h3>
-        <p class="muted small">${f.status === 'done' ? 'Rapport complet, prêt à envoyer au responsable.' : lockFin ? 'Disponible après le début de formation.' : 'Rapport intermédiaire possible. Il sera complet après la fin.'}</p>
-        ${lockFin ? '' : `<button class="btn ${f.status === 'done' ? 'primary' : ''} block" data-act="report">${ICON.pdf} Générer le rapport PDF</button>`}
-      </div></div>
+    <div class="card steps">
+      ${step(1, has ? 'done' : 'current', 'Matériel sorti',
+        has ? `${s.lines.length} référence(s), ${total} pièce(s) au total.` : 'Choisissez ce qui part en formation.',
+        first.status === 'done' ? '<p class="muted small">Liste verrouillée : la première étape est validée.</p>'
+          : `<button class="btn ${has ? '' : 'primary'} block" data-act="pick">${has ? 'Modifier la liste' : 'Choisir le matériel'}</button>`)}
+      ${steps}
+      ${step(phs.length + 2, `${noReport ? 'locked' : ''} ${allDone ? 'current' : ''}`, 'Rapport PDF',
+        allDone ? 'Rapport complet, prêt à envoyer au responsable.' : noReport ? 'Disponible après la première étape.' : 'Rapport intermédiaire possible. Il sera complet après la dernière étape.',
+        noReport ? '' : `<button class="btn ${allDone ? 'primary' : ''} block" data-act="report">${ICON.pdf} Générer le rapport PDF</button>`)}
     </div>
+    ${addBack ? `<div class="row center-row">${addBack}</div>` : ''}
 
     <button class="btn danger block" data-act="session-del">Supprimer cette formation</button>
   </div>`;
 }
 
+/* Carte des photos d'ensemble d'une étape : rangement dans la caisse du véhicule, box après dépose. */
+function proofsHTML(s, ph, pos, ro) {
+  const list = proofsOf(s, ph).filter(x => x.pos === pos);
+  if (!list.length) return '';
+  const p = s.phases[ph];
+  return list.map(pf => {
+    const ids = shotsOf(p, pf.key), need = proofRequired(pf), isVeh = pf.key === 'vehicule';
+    const veh = !isVeh ? '' : ro ? `<p class="small"><span class="muted">Véhicule :</span> <strong>${esc(s.vehicle) || 'non renseigné'}</strong></p>`
+      : `<label class="field"><span>Véhicule utilisé</span><input id="veh" list="veh-list" value="${esc(s.vehicle || '')}" placeholder="Ex. Citan AB-123-CD" autocomplete="off" autocapitalize="characters"></label>
+         <datalist id="veh-list">${vehicles().map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>`;
+    const rg = p.rangement || { checks: [], note: '' };
+    const checklist = !isVeh ? '' : `<div class="stack tight"><span class="label">Rangement vérifié</span>
+        ${RANGEMENT.map((t, i) => `<label class="check"><input type="checkbox" data-rang="${i}" ${rg.checks.includes(t) ? 'checked' : ''} ${ro ? 'disabled' : ''}><span>${esc(t)}</span></label>`).join('')}
+        ${ro ? (rg.note ? `<p class="muted small">« ${esc(rg.note)} »</p>` : '') : `<input class="input" id="rang-note" value="${esc(rg.note)}" placeholder="Remarque sur le chargement (facultatif)">`}
+      </div>`;
+    return `<div class="card proof stack">
+      <div class="row between"><h3 class="grow row">${isVeh ? ICON.van : ICON.box}<span>${esc(pf.label)}</span></h3><span class="chip ${ids.length ? 'ok' : need ? 'warn' : 'todo'}">${ids.length ? ids.length + ' photo(s)' : need ? 'Photo obligatoire' : 'Facultatif'}</span></div>
+      <p class="muted small">${esc(pf.hint)}</p>
+      ${veh}
+      ${ids.length ? `<div class="thumbs">${ids.map(id => `<button data-act="proof-view" data-key="${pf.key}" data-id="${id}" aria-label="Voir la photo"><img data-photo="${id}" alt="${esc(pf.label)}"></button>`).join('')}</div>` : ''}
+      ${ro ? '' : `<button class="btn ${ids.length ? '' : 'primary'} block" data-act="proof-photo" data-key="${pf.key}">${ICON.cam} ${ids.length ? 'Ajouter une photo' : 'Photographier'}</button>`}
+      ${checklist}
+    </div>`;
+  }).join('');
+}
+
+let phaseFilter = 'all';
 function viewPhase(s, ph) {
   const p = s.phases[ph], ro = p.status === 'done', pr = phaseProgress(s, ph);
   const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
-  const rows = s.lines.map(l => {
-    const info = lineInfo(l), st = checkStatus(s, ph, l), c = st.c, exp = expectedQty(s, ph, l);
+  const data = s.lines.map(l => {
+    const st = checkStatus(s, ph, l), exp = expectedQty(s, ph, l), c = st.c;
+    return { l, st, exp, bad: !!(c && ((c.state && c.state !== 'ok') || (c.qty != null && c.qty !== exp))) };
+  });
+  const nTodo = data.filter(d => d.st.kind !== 'done').length, nBad = data.filter(d => d.bad).length;
+  const f = (phaseFilter === 'todo' && !nTodo) || (phaseFilter === 'bad' && !nBad) ? 'all' : phaseFilter;
+  const shown = data.filter(d => f === 'all' || (f === 'todo' ? d.st.kind !== 'done' : d.bad));
+  const rows = shown.map(({ l, st, exp, bad }) => {
+    const info = lineInfo(l), c = st.c;
     let chips = '';
     if (st.kind === 'todo') chips = '<span class="chip todo">À faire</span>';
     else {
       if (c.state) chips += `<span class="chip ${STATES[c.state].cls}">${STATES[c.state].label}</span>`;
       if (st.kind === 'incomplete') chips += `<span class="chip warn wrap">Manque : ${esc(st.issues.join(', '))}</span>`;
-      if (ph === 'fin' && c.qty != null && c.qty !== exp) chips += `<span class="chip bad num">Écart ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp}</span>`;
+      if (c.qty != null && c.qty !== exp) chips += `<span class="chip bad num">Écart ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp}</span>`;
     }
     const sub = [CATS[info.cat] ? CATS[info.cat].label : '', info.code, c && c.photos.length ? `${c.photos.length} photo(s)` : '', c && c.scannedAt ? 'scanné' : ''].filter(Boolean).join(' · ');
-    return `<button class="item" data-act="check" data-id="${l.itemId}">
+    return `<button class="item ${st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
       <span class="qty-badge">${c && c.qty != null ? c.qty : '–'}/${exp}</span>
       <span class="item-main"><span class="item-name">${esc(info.name)}</span><br><span class="item-sub">${esc(sub)}</span></span>
       <span class="item-side">${chips}</span>
     </button>`;
   }).join('');
+  const missing = [nTodo ? `${nTodo} matériel(s) à contrôler` : '', ...proofIssues(s, ph)].filter(Boolean);
+  const canBulk = !ro && !S.settings[PHASES[ph].photoSet] && data.some(d => d.st.kind === 'todo');
+  const filterBtn = (k, label) => `<button data-act="phase-filter" data-f="${k}" class="${f === k ? 'on' : ''}">${label}</button>`;
   return `<div class="stack">
     ${ro
       ? `<div class="banner ok">Validé le ${fmtDT(p.doneAt)} par ${esc(p.signer)}.<br>${esc(fmtGeo(p.geo))}</div>`
       : `<div class="card stack tight"><div class="geo" data-geo><i></i><span>Recherche de la position…</span></div>
-         <p class="muted small">Chaque photo est marquée avec la date, l'heure, la position et le lieu de la formation.</p></div>`}
+         <p class="muted small">Chaque photo est marquée avec la date, l'heure, la position et le lieu.</p></div>`}
     <div class="card stack tight">
-      <div class="row between"><strong class="num">${pr.done} / ${pr.total} contrôlés</strong><span class="muted small">${esc(placeOf(s))}</span></div>
+      <div class="row between"><strong class="num">${pr.done} / ${pr.total} contrôlés</strong><span class="muted small">${esc(phasePlace(s, ph))}</span></div>
       <div class="progress"><i style="width:${pct}%"></i></div>
     </div>
-    ${ro ? '' : `<button class="btn primary big block" data-act="phase-scan">${ICON.scan} Scanner un matériel</button>`}
-    <div class="list">${rows}</div>
+    ${proofsHTML(s, ph, 'before', ro)}
+    ${s.lines.length > 4 ? `<div class="filters">${filterBtn('all', `Tout (${data.length})`)}${nTodo ? filterBtn('todo', `Reste à faire (${nTodo})`) : ''}${nBad ? filterBtn('bad', `Anomalies (${nBad})`) : ''}</div>` : ''}
+    <div class="list">${rows || '<p class="muted pad-s">Rien à afficher avec ce filtre.</p>'}</div>
+    ${canBulk ? '<button class="btn block" data-act="phase-bulk">Tout le reste est conforme et complet</button>' : ''}
+    ${proofsHTML(s, ph, 'after', ro)}
     ${ro
       ? '<button class="btn ghost block" data-act="phase-reopen">Rouvrir pour corriger</button>'
-      : `<button class="btn primary big block" data-act="phase-validate">Valider ${ph === 'debut' ? 'le début' : 'la fin'} de formation</button>`}
-  </div>`;
+      : `${missing.length ? `<p class="muted small center">Reste avant de valider : ${esc(missing.join(', '))}.</p>` : '<div class="banner ok center">Tout est contrôlé : vous pouvez valider.</div>'}
+         <button class="btn ${missing.length ? '' : 'primary'} big block" data-act="phase-validate">Valider ${PHASES[ph].act}</button>`}
+  </div>
+  ${ro ? '' : `<button class="fab" data-act="phase-scan">${ICON.scan} Scanner</button>`}`;
 }
 
 let invFilter = 'all', invQ = '';
@@ -578,9 +713,17 @@ function viewSettings() {
       ${setField('E-mail du responsable', 'managerEmail', 'email', 'responsable@exemple.fr')}
     </div>
     <div class="card stack">
+      <h3>Dépôt et véhicule</h3>
+      ${setField('Dépôt (box) proposé par défaut', 'boxPlace', 'text', 'Ex. nom du box, ville')}
+      ${setField('Véhicule proposé par défaut', 'vehicle', 'text', 'Ex. Citan AB-123-CD')}
+    </div>
+    <div class="card stack">
       <h3>Règles de validation</h3>
+      <label class="check"><input id="set-photoVehicule" type="checkbox" data-set="photoVehicule" ${st.photoVehicule ? 'checked' : ''}><span>Photo obligatoire du <strong>rangement dans la caisse du véhicule</strong>, au départ et au retour</span></label>
+      <label class="check"><input id="set-photoPrise" type="checkbox" data-set="photoPrise" ${st.photoPrise ? 'checked' : ''}><span>Photo obligatoire pour chaque matériel à la <strong>prise au box</strong></span></label>
       <label class="check"><input id="set-photoDebut" type="checkbox" data-set="photoDebut" ${st.photoDebut ? 'checked' : ''}><span>Photo obligatoire pour chaque matériel au <strong>début</strong> de formation</span></label>
       <label class="check"><input id="set-photoFin" type="checkbox" data-set="photoFin" ${st.photoFin ? 'checked' : ''}><span>Photo obligatoire pour chaque matériel à la <strong>fin</strong> de formation</span></label>
+      <label class="check"><input id="set-photoDepose" type="checkbox" data-set="photoDepose" ${st.photoDepose ? 'checked' : ''}><span>Photo obligatoire pour chaque matériel à la <strong>dépose au box</strong></span></label>
       <p class="muted small">La quantité et l'état sont toujours obligatoires. Un matériel déclaré manquant n'a pas besoin de photo.</p>
     </div>
     <div class="card stack">
@@ -600,7 +743,7 @@ function parseRoute() {
   if (p[0] === 'f' && p[1]) {
     const s = S.sessions.find(x => x.id === p[1]);
     if (s) {
-      if ((p[2] === 'debut' && s.lines.length) || (p[2] === 'fin' && s.phases.debut.status === 'done')) return { name: 'phase', s, ph: p[2] };
+      if (phasesOf(s).includes(p[2]) && !phaseLocked(s, p[2])) return { name: 'phase', s, ph: p[2] };
       return { name: 'session', s };
     }
   }
@@ -626,20 +769,36 @@ function render() {
   const b = $('#bar-back'); b.hidden = !back; if (back) b.setAttribute('href', back);
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   const key = location.hash;
-  if (key !== lastRouteKey) { window.scrollTo(0, 0); lastRouteKey = key; }
+  if (key !== lastRouteKey) {
+    window.scrollTo(0, 0); lastRouteKey = key; phaseFilter = 'all';
+    // Petit fondu à chaque changement d'écran.
+    const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
+  }
+  if (R.name === 'phase') hydratePhotos($('#view'));
   if (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') { Geo.start(); updateGeo(); } else Geo.stop();
 }
 
 /* ================= Formulaires ================= */
 function sessionForm(s) {
   const st = S.settings;
-  const v = s || { title: '', place: '', room: '', dateStart: today(), dateEnd: today(), trainer: st.trainer, manager: st.manager, managerEmail: st.managerEmail, notes: '' };
+  const v = s || { title: '', place: '', room: '', dateStart: today(), dateEnd: today(), trainer: st.trainer, manager: st.manager, managerEmail: st.managerEmail, notes: '', prise: st.defPrise, depose: st.defDepose, boxPlace: st.boxPlace, vehicle: st.vehicle };
+  const boxCheck = (ph, title, hint) => {
+    const fixed = !!s && !canToggle(s, ph);
+    return `<label class="check"><input id="f-${ph}" type="checkbox" name="${ph}" ${v[ph] ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span><strong>${title}</strong><br><span class="muted small">${fixed ? 'Non modifiable : cette étape a déjà commencé.' : hint}</span></span></label>`;
+  };
   openSheet(`<form class="pad stack" data-form="session" data-id="${s ? s.id : ''}">
     <h2>${s ? 'Modifier la formation' : 'Nouvelle formation'}</h2>
     ${field('Intitulé de la formation', 'title', v.title, { required: true, placeholder: 'Ex. Automatisme niveau 1' })}
     ${field('Lieu (site, client, adresse)', 'place', v.place, { required: true, placeholder: 'Ex. Site de Lyon' })}
     ${field('Salle', 'room', v.room, { placeholder: 'Ex. Salle 2' })}
     <div class="two">${field('Premier jour', 'dateStart', v.dateStart, { type: 'date' })}${field('Dernier jour', 'dateEnd', v.dateEnd, { type: 'date' })}</div>
+    <div class="subcard stack">
+      ${boxCheck('prise', 'Prise au box au départ', 'Pointage de ce qui sort du box et photo du rangement dans la caisse du véhicule. Décochez si vous avez déjà le matériel.')}
+      ${boxCheck('depose', 'Dépose au box au retour', 'Photo de la caisse au retour et pointage de ce qui rentre au box. Décochez si vous gardez le matériel pour la semaine suivante.')}
+      ${field('Dépôt (box)', 'boxPlace', v.boxPlace || st.boxPlace, { placeholder: 'Ex. nom du box, ville' })}
+      <label class="field"><span>Véhicule</span><input id="f-vehicle" name="vehicle" list="f-veh-list" value="${esc(v.vehicle || '')}" placeholder="Ex. Citan AB-123-CD" autocomplete="off"></label>
+      <datalist id="f-veh-list">${vehicles().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
+    </div>
     ${field('Formateur', 'trainer', v.trainer)}
     ${field('Responsable destinataire du rapport', 'manager', v.manager)}
     ${field('E-mail du responsable', 'managerEmail', v.managerEmail, { type: 'email' })}
@@ -676,11 +835,16 @@ function itemForm(it, preset = {}) {
 const FORMS = {
   session(fd, form) {
     const data = {};
-    for (const k of ['title', 'place', 'room', 'dateStart', 'dateEnd', 'trainer', 'manager', 'managerEmail', 'notes']) data[k] = String(fd.get(k) || '').trim();
+    for (const k of ['title', 'place', 'room', 'dateStart', 'dateEnd', 'trainer', 'manager', 'managerEmail', 'notes', 'boxPlace', 'vehicle']) data[k] = String(fd.get(k) || '').trim();
     if (data.dateEnd && data.dateStart && data.dateEnd < data.dateStart) data.dateEnd = data.dateStart;
     let s = S.sessions.find(x => x.id === form.dataset.id);
+    // Une étape déjà commencée ne peut plus être retirée ni ajoutée (case grisée, donc absente du formulaire).
+    for (const ph of ['prise', 'depose']) data[ph] = s && !canToggle(s, ph) ? !!s[ph] : !!fd.get(ph);
+    if (data.boxPlace && !S.settings.boxPlace) S.settings.boxPlace = data.boxPlace;
+    if (data.vehicle && !S.settings.vehicle) S.settings.vehicle = data.vehicle;
+    if (!s) { S.settings.defPrise = data.prise; S.settings.defDepose = data.depose; } // proposé d'office la prochaine fois
     if (s) Object.assign(s, data);
-    else { s = Object.assign({ id: uid(), createdAt: Date.now(), lines: [], phases: { debut: newPhase(), fin: newPhase() } }, data); S.sessions.push(s); }
+    else { s = fixSession(Object.assign({ id: uid(), createdAt: Date.now(), lines: [], phases: {} }, data)); S.sessions.push(s); }
     save(); closeSheet(null, true);
     if (location.hash === '#/f/' + s.id) render(); else location.hash = '#/f/' + s.id;
   },
@@ -755,8 +919,8 @@ function openPicker(s) {
           const old = s.lines.find(l => l.itemId === itemId), item = S.items.find(i => i.id === itemId);
           return item ? makeLine(item, qty) : Object.assign({}, old, { qty });
         });
-        // Les quantités prévues ont pu changer : on réaligne les contrôles de début non encore saisis.
-        for (const l of s.lines) { const c = s.phases.debut.checks[l.itemId]; if (c && !c.at) c.qty = l.qty; }
+        // Les quantités prévues ont pu changer : on réaligne les contrôles de départ non encore saisis.
+        for (const ph of ['prise', 'debut']) for (const l of s.lines) { const c = s.phases[ph].checks[l.itemId]; if (c && !c.at) c.qty = expectedQty(s, ph, l); }
         save(); closeSheet(sh, true); render(); return;
     }
     draw();
@@ -765,39 +929,57 @@ function openPicker(s) {
 }
 
 /* ================= Fiche de contrôle d'un matériel ================= */
-function openCheck(s, ph, itemId) {
-  const l = s.lines.find(x => x.itemId === itemId); if (!l) return;
-  const p = s.phases[ph], ro = p.status === 'done';
-  const c = getCheck(s, ph, itemId, !ro) || { qty: null, state: null, defects: [], note: '', photos: [], scannedAt: null };
-  const info = lineInfo(l), exp = expectedQty(s, ph, l);
-  const before = ph === 'fin' ? s.phases.debut.checks[itemId] : null;
+function openCheck(s, ph, startId) {
+  const p = s.phases[ph], ro = p.status === 'done', pv = prevPhase(s, ph);
+  const blank = { qty: null, state: null, defects: [], note: '', photos: [], scannedAt: null };
+  let itemId, l, c, info, exp, before;
+  const load = id => {
+    const line = s.lines.find(x => x.itemId === id); if (!line) return false;
+    itemId = id; l = line;
+    c = getCheck(s, ph, id, !ro) || blank;
+    info = lineInfo(l); exp = expectedQty(s, ph, l);
+    before = pv ? (s.phases[pv].checks[id] || null) : null;
+    return true;
+  };
+  if (!load(startId)) return;
   const sh = openSheet('<div class="pad stack" id="check-body"></div>', { onClose: render });
   const body = $('#check-body', sh), scroller = body.parentElement;
   const touch = () => { c.at = Date.now(); save(); };
   const dis = ro ? 'disabled' : '';
-  const draw = () => {
-    const top = scroller.scrollTop;
+  /* Le matériel suivant : en consultation celui d'après, sinon le prochain qui reste à contrôler. */
+  const nextId = () => {
+    const i = s.lines.findIndex(x => x.itemId === itemId);
+    const n = ro ? s.lines[i + 1] : [...s.lines.slice(i + 1), ...s.lines.slice(0, i)].find(x => checkStatus(s, ph, x).kind !== 'done');
+    return n ? n.itemId : null;
+  };
+  const draw = keepScroll => {
+    const top = keepScroll === false ? 0 : scroller.scrollTop;
     const known = CATS[info.cat] ? CATS[info.cat].defects : CATS.autre.defects;
     const tags = [...known, ...c.defects.filter(d => !known.includes(d))];
     const showDefects = c.state === 'defaut' || c.state === 'hs';
+    const st = checkStatus(s, ph, l), nxt = nextId();
+    const pos = s.lines.findIndex(x => x.itemId === itemId) + 1;
+    const expWord = pv ? PHASES[pv].short.toLowerCase() : 'prévu';
     body.innerHTML = `
       <div class="stack tight">
+        <div class="row between"><span class="chip info">${PHASES[ph].label}</span><span class="muted small num">${pos} / ${s.lines.length}</span></div>
         <h2>${esc(info.name)}</h2>
         <p class="muted small">${esc([CATS[info.cat] ? CATS[info.cat].label : '', info.code, info.serial ? 'N° ' + info.serial : ''].filter(Boolean).join(' · '))}</p>
-        <div class="row"><span class="chip info">${PHASES[ph].label}</span>
+        <div class="row">
           ${c.scannedAt ? `<span class="chip ok">Étiquette scannée à ${fmtTime(c.scannedAt)}</span>` : (ro ? '' : `<button class="btn" data-k="scan">${ICON.scan} Scanner l'étiquette</button>`)}
         </div>
       </div>
       ${refPhoto(info.photo)}
-      ${before ? `<div class="banner info"><strong>Constaté au début :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>` : ''}
+      ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${PHASES[pv].short} » :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
+        ${!ro && before.state ? '<button class="btn block" data-k="same">Rien n\'a changé : même état, même quantité</button>' : ''}</div>` : ''}
 
       <div class="stack tight">
-        <span class="label">${ph === 'debut' ? 'Quantité sortie' : 'Quantité de retour'} <span class="num">(${ph === 'debut' ? 'prévu' : 'sorti au début'} : ${exp})</span></span>
+        <span class="label">${ph === 'debut' && s.prise ? 'Quantité arrivée en formation' : PHASES[ph].qty} <span class="num">(${expWord} : ${exp})</span></span>
         <div class="row">
           <span class="stepper"><button data-k="minus" ${dis} aria-label="Moins">−</button><input id="ck-qty" type="number" inputmode="numeric" min="0" value="${c.qty != null ? c.qty : ''}" placeholder="–" ${dis} aria-label="Quantité"><button data-k="plus" ${dis} aria-label="Plus">+</button></span>
           ${!ro && c.qty !== exp ? `<button class="btn" data-k="all">Tout est là (${exp})</button>` : ''}
         </div>
-        ${c.qty != null && c.qty !== exp ? `<span class="chip bad num">Écart de ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp} par rapport à ${ph === 'debut' ? 'ce qui était prévu' : 'la sortie'}</span>` : ''}
+        ${c.qty != null && c.qty !== exp ? `<span class="chip bad num">Écart de ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp} par rapport à ${pv ? `l'étape « ${PHASES[pv].short} »` : 'ce qui était prévu'}</span>` : ''}
       </div>
 
       <div class="stack tight">
@@ -809,7 +991,7 @@ function openCheck(s, ph, itemId) {
         <span class="label">Défauts constatés</span>
         <div class="tags">${tags.map(d => `<button data-k="defect" data-v="${esc(d)}" class="${c.defects.includes(d) ? 'on' : ''}" ${dis}>${esc(d)}</button>`).join('')}</div>
         ${ro ? '' : `<div class="row"><input class="input grow" id="ck-other" placeholder="Autre défaut"><button class="btn" data-k="add-defect">Ajouter</button></div>
-        ${before && before.defects.length ? '<button class="btn" data-k="copy">Reprendre les défauts du début</button>' : ''}`}
+        ${before && before.defects.length ? '<button class="btn" data-k="copy">Reprendre les défauts déjà constatés</button>' : ''}`}
       </div>` : ''}
 
       <label class="field"><span>Commentaire</span><textarea id="ck-note" placeholder="Précisions utiles pour le responsable" ${dis}>${esc(c.note)}</textarea></label>
@@ -817,10 +999,15 @@ function openCheck(s, ph, itemId) {
       <div class="stack tight">
         <span class="label">Photos (${c.photos.length})</span>
         ${c.photos.length ? `<div class="thumbs">${c.photos.map(id => `<button data-k="view" data-v="${id}" aria-label="Voir la photo"><img data-photo="${id}" alt="Photo du matériel"></button>`).join('')}</div>` : ''}
-        ${ro ? '' : `<button class="btn primary block" data-k="photo">${ICON.cam} Prendre une photo</button>`}
+        ${ro ? '' : `<button class="btn ${!c.photos.length && S.settings[PHASES[ph].photoSet] && c.state !== 'manquant' ? 'primary' : ''} block" data-k="photo">${ICON.cam} ${c.photos.length ? 'Ajouter une photo' : 'Prendre une photo'}</button>`}
       </div>
 
-      <div class="sheet-foot"><button class="btn primary" data-k="done">Terminé</button></div>`;
+      ${ro ? '' : st.kind === 'done' ? '<div class="banner ok center">Fiche complète.</div>'
+        : st.kind === 'incomplete' ? `<div class="banner warn center">Il manque : ${esc(st.issues.join(', '))}.</div>` : ''}
+      <div class="sheet-foot">
+        ${nxt ? `<button class="btn ghost" data-k="done">Fermer</button><button class="btn primary" data-k="next">Suivant ›</button>`
+              : '<button class="btn primary" data-k="done">Terminé</button>'}
+      </div>`;
     scroller.scrollTop = top;
     hydratePhotos(body);
   };
@@ -834,6 +1021,7 @@ function openCheck(s, ph, itemId) {
     const b = e.target.closest('[data-k]'); if (!b) return;
     const k = b.dataset.k, v = b.dataset.v;
     if (k === 'done') { closeSheet(sh); return; }
+    if (k === 'next') { const n = nextId(); if (n && load(n)) draw(false); else closeSheet(sh); return; }
     if (k === 'view') { openPhoto(v, ro ? null : () => { c.photos = c.photos.filter(x => x !== v); touch(); draw(); }); return; }
     if (ro) return;
     switch (k) {
@@ -841,9 +1029,16 @@ function openCheck(s, ph, itemId) {
       case 'plus': c.qty = (c.qty == null ? 0 : c.qty) + 1; break;
       case 'all': c.qty = exp; break;
       case 'state':
-        c.state = v;
+        c.state = v; buzz(12);
         if (v === 'ok' || v === 'manquant') c.defects = [];
         if (v === 'manquant') c.qty = 0;
+        // Un appareil unique déclaré conforme est forcément présent : inutile de saisir « 1 ».
+        if (v === 'ok' && c.qty == null && exp === 1) c.qty = 1;
+        break;
+      case 'same':
+        c.state = before.state; c.defects = [...before.defects];
+        if (!c.note.trim()) c.note = before.note || '';
+        c.qty = before.state === 'manquant' ? 0 : exp; buzz(12);
         break;
       case 'defect': c.defects = c.defects.includes(v) ? c.defects.filter(d => d !== v) : [...c.defects, v]; break;
       case 'add-defect': {
@@ -859,24 +1054,25 @@ function openCheck(s, ph, itemId) {
         c.scannedAt = Date.now(); break;
       }
       case 'photo': {
+        const forId = itemId, forCheck = c, forName = info.name;
         const shot = await openCamera((at, geo, kind) => [
           fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
           geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
-          placeOf(s) || 'Lieu non renseigné',
-          `${info.name} - ${PHASES[ph].short} - ${s.title}`
+          phasePlace(s, ph) || 'Lieu non renseigné',
+          `${forName} - ${PHASES[ph].short} - ${s.title}`
         ]);
         if (!shot) return;
         const id = uid();
-        try { await DB.put('photos', id, Object.assign({ id, sid: s.id, ph, itemId }, shot)); }
+        try { await DB.put('photos', id, Object.assign({ id, sid: s.id, ph, itemId: forId }, shot)); }
         catch (err) { return toast('Photo non enregistrée : le stockage du téléphone est plein.'); }
-        c.photos.push(id);
+        forCheck.photos.push(id);
         break;
       }
       default: return;
     }
     touch(); draw();
   });
-  draw();
+  draw(false);
 }
 function openPhoto(id, onDelete) {
   const sh = openSheet(`<div class="pad stack viewer"><img data-photo="${id}" alt="Photo du matériel">
@@ -935,6 +1131,7 @@ async function importBackup(file) {
   if (!data || data.app !== 'etat-materiel' || !data.state) return toast('Ce fichier n\'est pas une sauvegarde de l\'application.');
   if (!(await confirmBox('Restaurer cette sauvegarde ? Les données actuelles de ce téléphone seront remplacées.', 'Restaurer', true))) return;
   S = data.state; S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
+  S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
   await DB.clear('photos').catch(() => {}); photoCache.clear();
   for (const p of data.photos || []) await DB.put('photos', p.id, p).catch(() => {});
   await save(); toast('Sauvegarde restaurée.'); location.hash = '#/'; render();
@@ -951,12 +1148,13 @@ function loadDemo() {
   items.push(mk('Câble Ethernet RJ45 2 m', 'cable', 10, '', 'Bac câbles'));
   items.push(mk('Chargeur PC', 'cable', 4, '', 'Armoire A'));
   S.items.push(...items);
-  const s = {
+  const s = fixSession({
     id: uid(), createdAt: Date.now(), title: 'Automatisme niveau 1 (exemple)', place: 'Site de Lyon', room: 'Salle 2',
     dateStart: today(), dateEnd: today(), trainer: S.settings.trainer, manager: S.settings.manager, managerEmail: S.settings.managerEmail, notes: '',
+    prise: true, depose: true, boxPlace: S.settings.boxPlace, vehicle: S.settings.vehicle || 'Citan (exemple)',
     lines: [items[0], items[1], items[4], items[5], items[7], items[11], items[12]].map(i => makeLine(i, i.cat === 'cable' && i.qty > 4 ? 6 : i.qty)),
-    phases: { debut: newPhase(), fin: newPhase() }
-  };
+    phases: {}
+  });
   S.sessions.push(s);
   save(); render(); toast('Exemple chargé : 13 matériels et une formation.');
 }
@@ -982,31 +1180,77 @@ const ACT = {
     const it = findByCode(code);
     const line = (it && s.lines.find(l => l.itemId === it.id)) || s.lines.find(l => norm(l.code) === norm(code) || (l.serial && norm(l.serial) === norm(code)));
     if (line) { getCheck(s, ph, line.itemId, true).scannedAt = Date.now(); save(); render(); openCheck(s, ph, line.itemId); return; }
-    if (it && ph === 'debut') {
+    if (it && !prevPhase(s, ph)) {
       if (!(await confirmBox(`« ${it.name} » n'est pas dans la liste de cette formation. L'ajouter ?`, 'Ajouter'))) return;
       s.lines.push(makeLine(it, it.qty));
       getCheck(s, ph, it.id, true).scannedAt = Date.now(); save(); render(); openCheck(s, ph, it.id); return;
     }
-    toast(it ? `« ${it.name} » n'a pas été sorti au début de cette formation.` : `Code inconnu : ${code}`, 4500);
+    toast(it ? `« ${it.name} » ne fait pas partie du matériel sorti pour cette formation.` : `Code inconnu : ${code}`, 4500);
+  },
+  'phase-filter'(el) { phaseFilter = el.dataset.f; render(); },
+  'phase-skip'(el) {
+    const s = R.s, ph = el.dataset.ph; if (!canToggle(s, ph)) return;
+    s[ph] = false; save(); render();
+    toast(ph === 'prise' ? 'Prise au box retirée de cette formation.' : 'Dépose au box retirée : matériel conservé.', 3500);
+  },
+  'phase-add'(el) {
+    const s = R.s, ph = el.dataset.ph; if (!canToggle(s, ph)) return;
+    s[ph] = true; if (!s.boxPlace) s.boxPlace = S.settings.boxPlace; save(); render();
+  },
+  /* Marque d'un coup comme conformes et complets tous les matériels pas encore contrôlés. */
+  async 'phase-bulk'() {
+    const s = R.s, ph = R.ph;
+    const todo = s.lines.filter(l => checkStatus(s, ph, l).kind === 'todo');
+    if (!todo.length) return;
+    if (!(await confirmBox(`Déclarer conformes et complets les ${todo.length} matériel(s) pas encore contrôlés ? Vous pourrez corriger chaque fiche ensuite.`, 'Tout conforme'))) return;
+    for (const l of todo) { const c = getCheck(s, ph, l.itemId, true); c.state = 'ok'; c.defects = []; c.qty = expectedQty(s, ph, l); c.at = Date.now(); }
+    buzz(20); save(); render();
+  },
+  async 'proof-photo'(el) {
+    const s = R.s, ph = R.ph, p = s.phases[ph], pf = proofsOf(s, ph).find(x => x.key === el.dataset.key);
+    if (!pf || p.status === 'done') return;
+    const shot = await openCamera((at, geo, kind) => [
+      fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
+      geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
+      pf.key === 'vehicule' ? 'Véhicule : ' + (s.vehicle || 'non renseigné') : (s.boxPlace || 'Box'),
+      `${pf.label} - ${s.title}`
+    ]);
+    if (!shot) return;
+    const id = uid();
+    try { await DB.put('photos', id, Object.assign({ id, sid: s.id, ph, proof: pf.key }, shot)); }
+    catch (err) { return toast('Photo non enregistrée : le stockage du téléphone est plein.'); }
+    p.shots = p.shots || {}; (p.shots[pf.key] = p.shots[pf.key] || []).push(id);
+    save(); render();
+  },
+  'proof-view'(el) {
+    const p = R.s.phases[R.ph], key = el.dataset.key, id = el.dataset.id;
+    openPhoto(id, p.status === 'done' ? null : () => { p.shots[key] = shotsOf(p, key).filter(x => x !== id); save(); render(); });
   },
   async 'phase-validate'() {
     const s = R.s, ph = R.ph, p = s.phases[ph];
     const todo = s.lines.filter(l => checkStatus(s, ph, l).kind !== 'done');
-    if (todo.length) return toast(`${todo.length} matériel(s) à compléter avant de valider.`, 4000);
+    if (todo.length) {
+      toast(`${todo.length} matériel(s) à compléter avant de valider.`, 4000);
+      if (phaseFilter !== 'todo' && s.lines.length > 4) { phaseFilter = 'todo'; render(); }
+      return;
+    }
+    const miss = proofIssues(s, ph);
+    if (miss.length) return toast(`Il manque encore ${miss.join(' et ')}.`, 5000);
     const cs = s.lines.map(l => ({ c: p.checks[l.itemId], exp: expectedQty(s, ph, l) }));
     const nDef = cs.filter(x => x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
     const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
-    const sig = await openSignature(`Valider ${ph === 'debut' ? 'le début' : 'la fin'} de formation`, intro, s.trainer);
+    const sig = await openSignature(`Valider ${PHASES[ph].act}`, intro, s.trainer);
     if (!sig) return;
     Object.assign(p, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), signature: sig.data, signer: sig.name });
-    save();
-    toast(ph === 'fin' ? 'Fin de formation validée. Le rapport PDF est prêt à générer.' : 'Début de formation validé.', 4000);
+    save(); buzz(40);
+    const nx = nextPhase(s, ph);
+    toast(nx ? `${PHASES[ph].label} : validé. Étape suivante : ${PHASES[nx].label.toLowerCase()}.` : 'Dernière étape validée. Le rapport PDF est prêt à générer.', 4500);
     location.hash = '#/f/' + s.id;
   },
   async 'phase-reopen'() {
-    const s = R.s, ph = R.ph;
-    if (ph === 'debut' && s.phases.fin.status !== 'todo') return toast('Impossible : l\'état des lieux de fin a déjà commencé.');
-    if (!(await confirmBox('Rouvrir cet état des lieux ? La signature sera effacée et il faudra valider à nouveau.', 'Rouvrir'))) return;
+    const s = R.s, ph = R.ph, nx = nextPhase(s, ph);
+    if (nx && s.phases[nx].status !== 'todo') return toast(`Impossible : l'étape « ${PHASES[nx].short} » a déjà commencé.`);
+    if (!(await confirmBox('Rouvrir cette étape ? La signature sera effacée et il faudra valider à nouveau.', 'Rouvrir'))) return;
     Object.assign(s.phases[ph], { status: 'open', doneAt: null, signature: null, geo: null });
     save(); render();
   },
@@ -1062,7 +1306,7 @@ async function init() {
   } catch (e) {
     toast('Stockage indisponible : les données ne seront pas conservées (navigation privée ?).', 7000);
   }
-  S.items = S.items || []; S.sessions = S.sessions || [];
+  S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
   S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
 
   document.addEventListener('click', e => {
@@ -1075,13 +1319,25 @@ async function init() {
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'inv-q') { invQ = e.target.value; $('#inv-list').innerHTML = invListHTML(); }
+    // Saisies de la carte « rangement dans la caisse » : enregistrées au fil de la frappe.
+    if (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') {
+      if (e.target.id === 'veh') { R.s.vehicle = e.target.value.trim(); save(); }
+      if (e.target.id === 'rang-note') { R.s.phases[R.ph].rangement.note = e.target.value; save(); }
+    }
   });
   document.addEventListener('change', e => {
     const t = e.target;
+    if (t.dataset && t.dataset.rang != null && R.name === 'phase' && R.s.phases[R.ph].status !== 'done') {
+      const rg = R.s.phases[R.ph].rangement, label = RANGEMENT[+t.dataset.rang];
+      rg.checks = t.checked ? [...new Set([...rg.checks, label])] : rg.checks.filter(x => x !== label);
+      save(); buzz(10);
+    }
+    if (t.id === 'veh' && R.name === 'phase') render(); // met à jour le rappel « reste avant de valider »
     if (t.dataset && t.dataset.set) { S.settings[t.dataset.set] = t.type === 'checkbox' ? t.checked : t.value.trim(); save(); }
     if (t.id === 'import-file' && t.files[0]) { importBackup(t.files[0]); t.value = ''; }
   });
-  window.addEventListener('hashchange', () => { while (sheets.length) closeSheet(sheets[sheets.length - 1], true); render(); });
+  // Changer d'écran ferme les volets ouverts, caméra comprise (elle doit s'éteindre).
+  window.addEventListener('hashchange', () => { let n = 20; while (sheets.length && n--) closeSheet(sheets[sheets.length - 1]); render(); });
   window.addEventListener('online', () => { updateNet(); syncCatalogue(false); });
   window.addEventListener('offline', updateNet);
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (R.name === 'reglages') render(); });

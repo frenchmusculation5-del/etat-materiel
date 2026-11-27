@@ -259,3 +259,85 @@ dl.info dd { margin: 0; overflow-wrap: anywhere; }
 .filters button { flex-shrink: 0; min-height: 36px; padding: 4px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: .88rem; }
 .filters button.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
 @media (max-width: 380px) { .two { grid-template-columns: 1fr; } }
+
+/* ================= Finitions : fluidité et habillage ================= */
+#topbar { background: linear-gradient(120deg, var(--bar), color-mix(in srgb, var(--bar) 78%, #2aa7b8)); box-shadow: 0 2px 10px rgba(8, 30, 38, .18); }
+#bar-back:active { background: rgba(255, 255, 255, .16); }
+#view.enter { animation: enter .22s ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.card, .list { border: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.card.hero { border-top: 4px solid var(--brand); }
+a.card.sess { transition: transform .12s ease, box-shadow .12s ease; }
+a.card.sess:active { transform: scale(.985); }
+
+.btn, .fab, .seg button, .tags button, .filters button, .item, .pick-main, .stepper button { transition: transform .1s ease, background-color .15s ease, border-color .15s ease, color .15s ease; }
+.btn:active, .fab:active, .seg button:active, .tags button:active, .stepper button:active { transform: scale(.97); }
+.item:active { background: var(--surface2); }
+.btn.primary { box-shadow: 0 3px 10px color-mix(in srgb, var(--brand) 30%, transparent); }
+.fab { display: inline-flex; align-items: center; gap: 8px; font-size: 1rem; }
+.fab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+h3.row { flex-wrap: nowrap; align-items: flex-start; }
+h3 svg { width: 22px; height: 22px; flex-shrink: 0; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Avancement */
+.progress > i { background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 60%, var(--ok))); transition: width .4s ease; }
+.progress.slim { height: 6px; border: 0; }
+.dots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dot { display: inline-flex; align-items: center; gap: 5px; }
+.dot i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; }
+.dot.open { color: var(--warn); font-weight: 600; }
+.dot.open i { background: var(--warn); border-color: var(--warn); }
+.dot.done { color: var(--ok); }
+.dot.done i { background: var(--ok); border-color: var(--ok); }
+.dots-end { margin-left: auto; }
+
+/* Fil des étapes */
+.steps { display: flex; flex-direction: column; }
+.steps .step { position: relative; padding-bottom: 20px; }
+.steps .step:last-child { padding-bottom: 0; }
+.steps .step::before { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; border-radius: 2px; background: var(--line); }
+.steps .step:last-child::before { display: none; }
+.steps .step.done::before { background: var(--ok); }
+.step-n { width: 32px; height: 32px; position: relative; z-index: 1; transition: background-color .2s ease, border-color .2s ease; }
+.step-n svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.step.current .step-n { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 4px var(--brand-soft); }
+.step.locked .step-n { color: var(--muted); }
+
+/* Liste de contrôle : un liseré de couleur dit où en est chaque matériel */
+.item.is-ok { box-shadow: inset 4px 0 0 var(--ok); }
+.item.is-bad { box-shadow: inset 4px 0 0 var(--bad); }
+.item.is-part { box-shadow: inset 4px 0 0 var(--warn); }
+.item.is-ok .qty-badge { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.item.is-bad .qty-badge { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
+
+.card.proof { border-left: 4px solid var(--brand); }
+.subcard { padding: 14px; border-radius: 12px; border: 1px dashed var(--line); background: var(--surface2); }
+.subcard .field input { background: var(--surface); }
+.center { text-align: center; }
+.pad-s { padding: 16px; text-align: center; }
+.empty-ico { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 20px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.empty-ico svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Volets : poignée, fond qui apparaît en douceur */
+.sheet-back { animation: fade .2s ease-out; backdrop-filter: blur(2px); }
+.sheet { animation: up .26s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 -8px 30px rgba(8, 18, 26, .25); }
+.sheet-wrap:not(.full) .sheet::before { content: ""; display: block; width: 42px; height: 5px; border-radius: 99px; background: var(--line); margin: 8px auto -8px; }
+@keyframes up { from { transform: translateY(46px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.sheet-foot { border-top: 1px solid var(--line); margin-top: 4px; }
+#toast { animation: pop .2s ease-out; border-radius: 14px; }
+@keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%); } }
+
+#tabs { box-shadow: 0 -2px 12px rgba(8, 30, 38, .06); }
+#tabs a { position: relative; transition: color .15s ease; }
+#tabs a.on::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 4px 4px; background: var(--brand); }
+#view { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet-back, #view.enter, #toast { animation: none; }
+  .btn, .fab, .progress > i, a.card.sess { transition: none; }
+}
+
+.btn.small { min-height: 38px; font-size: .86rem; font-weight: 500; color: var(--muted); }
+.center-row { justify-content: center; }
