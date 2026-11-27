@@ -377,7 +377,10 @@ async function buildReport(s) {
         ['Commentaire', ...phs.map(ph => cell(r.ck[ph], c => c.note || '-'))],
         ['Étiquette', ...phs.map(ph => cell(r.ck[ph], c => c.scannedAt ? 'Scannée à ' + fmtTime(c.scannedAt) : 'Non scannée'))],
         ['Contrôlé le', ...phs.map(ph => cell(r.ck[ph], c => fmtDT(c.at) || '-'))],
-        ['Photos', ...phs.map(ph => cell(r.ck[ph], c => String(c.photos.length)))]
+        ['Photos', ...phs.map(ph => cell(r.ck[ph], c => String(c.photos.length)))],
+        // Ligne présente seulement si une analyse automatique a été faite sur ce matériel.
+        ...(phs.some(ph => r.ck[ph] && r.ck[ph].ai) ? [['Analyse photo (IA)', ...phs.map(ph => cell(r.ck[ph], c => c.ai
+          ? `${c.ai.accepted.length} défaut(s) validé(s) par le formateur sur ${c.ai.proposed.length} proposé(s)` : '-'))]] : [])
       ],
       columnStyles: Object.assign({ 0: { cellWidth: w0, fontStyle: 'bold', textColor: C.MUT } }, ...phs.map((_, i) => ({ [i + 1]: { cellWidth: (CW - w0) / nP } }))),
       styles: { font: 'helvetica', fontSize: nP > 2 ? 7.6 : 8.3, cellPadding: 1.6, textColor: C.INK, lineColor: C.LINE, lineWidth: 0.15, overflow: 'linebreak', valign: 'top' },

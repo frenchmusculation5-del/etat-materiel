@@ -68,6 +68,7 @@ const ICON = {
   cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   box: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>',
   van: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h11v9H2zM13 10h4l4 3v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
@@ -726,6 +727,7 @@ function viewSettings() {
       <label class="check"><input id="set-photoDepose" type="checkbox" data-set="photoDepose" ${st.photoDepose ? 'checked' : ''}><span>Photo obligatoire pour chaque matériel à la <strong>dépose au box</strong></span></label>
       <p class="muted small">La quantité et l'état sont toujours obligatoires. Un matériel déclaré manquant n'a pas besoin de photo.</p>
     </div>
+    ${typeof aiSettingsHTML === 'function' ? aiSettingsHTML() : ''}
     <div class="card stack">
       <h3>Données</h3>
       <p class="muted small">Tout est enregistré sur ce téléphone, même sans réseau. Faites une sauvegarde de temps en temps.</p>
@@ -775,6 +777,7 @@ function render() {
     const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   }
   if (R.name === 'phase') hydratePhotos($('#view'));
+  if (R.name === 'reglages' && typeof aiRefreshStatus === 'function') aiRefreshStatus();
   if (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') { Geo.start(); updateGeo(); } else Geo.stop();
 }
 
@@ -1000,6 +1003,9 @@ function openCheck(s, ph, startId) {
         <span class="label">Photos (${c.photos.length})</span>
         ${c.photos.length ? `<div class="thumbs">${c.photos.map(id => `<button data-k="view" data-v="${id}" aria-label="Voir la photo"><img data-photo="${id}" alt="Photo du matériel"></button>`).join('')}</div>` : ''}
         ${ro ? '' : `<button class="btn ${!c.photos.length && S.settings[PHASES[ph].photoSet] && c.state !== 'manquant' ? 'primary' : ''} block" data-k="photo">${ICON.cam} ${c.photos.length ? 'Ajouter une photo' : 'Prendre une photo'}</button>`}
+        ${ro ? '' : `<button class="btn ai block" data-k="ai">${ICON.eye} Détecter les défauts visibles</button>
+          <p class="muted small center">${c.photos.length ? 'L\'IA examine les photos de cette fiche et propose les défauts ; vous validez.' : 'Photographiez le matériel en entier : l\'IA propose les défauts visibles, vous validez.'}</p>`}
+        ${c.ai ? `<p class="small muted center">Analyse du ${fmtDT(c.ai.at)} : ${c.ai.accepted.length} défaut(s) validé(s) sur ${c.ai.proposed.length} proposé(s).</p>` : ''}
       </div>
 
       ${ro ? '' : st.kind === 'done' ? '<div class="banner ok center">Fiche complète.</div>'
@@ -1010,6 +1016,22 @@ function openCheck(s, ph, startId) {
       </div>`;
     scroller.scrollTop = top;
     hydratePhotos(body);
+  };
+  /* Prend une photo marquée (date, GPS, lieu) et la range sur la fiche en cours. */
+  const takePhoto = async () => {
+    const forId = itemId, forCheck = c, forName = info.name;
+    const shot = await openCamera((at, geo, kind) => [
+      fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
+      geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
+      phasePlace(s, ph) || 'Lieu non renseigné',
+      `${forName} - ${PHASES[ph].short} - ${s.title}`
+    ]);
+    if (!shot) return false;
+    const id = uid();
+    try { await DB.put('photos', id, Object.assign({ id, sid: s.id, ph, itemId: forId }, shot)); }
+    catch (err) { toast('Photo non enregistrée : le stockage du téléphone est plein.'); return false; }
+    forCheck.photos.push(id);
+    return true;
   };
   body.addEventListener('input', e => {
     if (ro) return;
@@ -1053,19 +1075,12 @@ function openCheck(s, ph, startId) {
         if (norm(code) !== norm(info.code) && norm(code) !== norm(info.serial)) { const o = findByCode(code); return toast(o ? `Ce code est celui de « ${o.name} », pas de ce matériel.` : `Ce code (${code}) ne correspond pas à ce matériel.`); }
         c.scannedAt = Date.now(); break;
       }
-      case 'photo': {
-        const forId = itemId, forCheck = c, forName = info.name;
-        const shot = await openCamera((at, geo, kind) => [
-          fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
-          geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
-          phasePlace(s, ph) || 'Lieu non renseigné',
-          `${forName} - ${PHASES[ph].short} - ${s.title}`
-        ]);
-        if (!shot) return;
-        const id = uid();
-        try { await DB.put('photos', id, Object.assign({ id, sid: s.id, ph, itemId: forId }, shot)); }
-        catch (err) { return toast('Photo non enregistrée : le stockage du téléphone est plein.'); }
-        forCheck.photos.push(id);
+      case 'photo': if (!(await takePhoto())) return; break;
+      case 'ai': {
+        // L'IA regarde les photos de la fiche : s'il n'y en a pas, on commence par en prendre une.
+        if (typeof aiInspect !== 'function') return toast('Module d\'analyse non chargé. Rechargez l\'application avec du réseau.');
+        if (!c.photos.length) { if (!(await takePhoto())) return; touch(); draw(); }
+        if (!(await aiInspect({ s, ph, c, info, before }))) return;
         break;
       }
       default: return;
@@ -1287,6 +1302,7 @@ const ACT = {
     if (!(await confirmBox('Effacer tout le matériel, toutes les formations et toutes les photos de ce téléphone ? Cette action est définitive.', 'Tout effacer', true))) return;
     S = { items: [], sessions: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
     await DB.clear('photos').catch(() => {}); photoCache.clear(); await save();
+    await DB.del('kv', 'aiKey').catch(() => {}); // la clé d'analyse part avec le reste
     toast('Données effacées.'); location.hash = '#/'; render();
   },
   async install() {
