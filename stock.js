@@ -44,8 +44,8 @@ function stockState() {
         const x = st.get(l.itemId); if (!x) continue;
         if (t.dir === 'out') { x.moi = Math.max(0, x.moi - l.qty); x.lent.set(who, (x.lent.get(who) || 0) + l.qty); }
         else { const left = (x.lent.get(who) || 0) - l.qty; left > 0 ? x.lent.set(who, left) : x.lent.delete(who); x.moi += l.qty; }
-        if (l.state) x.last = { state: l.state, defects: l.defects || [], note: l.note || '', at: e.at, where: `${t.dir === 'out' ? 'Transmission à' : 'Réception de'} ${who}` };
-        x.log.push({ at: e.at, text: `${t.dir === 'out' ? 'Transmis à' : 'Reçu de'} ${who} : ${l.qty}` });
+        if (l.state) x.last = { state: l.state, defects: l.defects || [], note: l.note || '', at: e.at, where: `${trVerb(t)} ${who}` };
+        x.log.push({ at: e.at, text: `${t.dir === 'out' ? 'Déposé chez' : 'Reçu de'} ${who} : ${l.qty}` });
       }
     } else {
       const x = st.get(e.m.itemId); if (!x) continue;
@@ -85,7 +85,7 @@ function journal() {
     });
   }
   for (const t of S.transfers) if (t.status === 'done') {
-    out.push({ at: t.doneAt, icon: t.dir === 'out' ? 'give' : 'take', title: `${t.dir === 'out' ? 'Transmission à' : 'Réception de'} ${t.person || '?'}`, sub: trRef(t),
+    out.push({ at: t.doneAt, icon: t.dir === 'out' ? 'give' : 'take', title: `${trVerb(t)} ${t.person || '?'}`, sub: trRef(t),
       route: t.place || '', geo: t.geo, n: t.lines.reduce((a, l) => a + l.qty, 0), km: null, href: '#/t/' + t.id, cls: 'tr' });
   }
   for (const m of S.moves) {
@@ -98,7 +98,7 @@ function journal() {
 /* ================= Transmissions : modèle ================= */
 const personList = () => [...new Set(S.transfers.map(t => String(t.person || '').trim()).filter(Boolean))];
 const trRef = t => 'TR-' + new Date(t.createdAt).toISOString().slice(0, 10).replace(/-/g, '') + '-' + t.id.slice(-4).toUpperCase();
-const trVerb = t => (t.dir === 'out' ? 'Transmission à' : 'Réception de');
+const trVerb = t => (t.dir === 'out' ? 'Dépose à' : 'Réception de');
 function trIssues(l) {
   const out = [];
   if (!(l.qty > 0)) out.push('quantité');
@@ -133,7 +133,7 @@ function stockListHTML(all) {
   if (stockTab === 'manquant') { const rows = all.filter(x => x.manquant > 0 && hit(x)); return rows.length ? byCat(rows, x => x.manquant) : empty('Aucun matériel manquant.'); }
   const people = new Map();
   for (const x of all) if (hit(x)) for (const [who, n] of x.lent) { if (!people.has(who)) people.set(who, []); people.get(who).push({ x, n }); }
-  if (!people.size) return empty('Aucun matériel transmis à un collègue.');
+  if (!people.size) return empty('Aucun matériel chez un collègue.');
   return [...people.entries()].map(([who, rows]) => `<div class="stack tight"><div class="group-title">Chez ${esc(who)} (${rows.reduce((t, r) => t + r.n, 0)})</div><div class="list">${rows.map(r => stockRow(r.x, r.n)).join('')}</div></div>`).join('');
 }
 function viewStock() {
@@ -152,9 +152,9 @@ function viewStock() {
   }
   return `<div class="stack">
     ${depots.length ? `<div class="subtabs">${chip('all', 'Tous')}${depots.map(d => chip(d, d)).join('')}${loose ? chip('', 'Non classé') : ''}</div>` : ''}
-    <div class="tiles">${tile('moi', 'Avec moi', 'brand')}${tile('lent', 'Transmis', 'info')}${tile('box', 'Au dépôt', 'soft')}${n.manquant ? tile('manquant', 'Manquant', 'bad') : ''}</div>
+    <div class="tiles">${tile('moi', 'Avec moi', 'brand')}${tile('lent', 'Chez un collègue', 'info')}${tile('box', 'Au dépôt', 'soft')}${n.manquant ? tile('manquant', 'Manquant', 'bad') : ''}</div>
     <div class="actions">
-      <button class="btn primary" data-act="tr-new" data-dir="out">${ICON.give} Transmettre</button>
+      <button class="btn primary" data-act="tr-new" data-dir="out">${ICON.give} Déposer</button>
       <button class="btn" data-act="tr-new" data-dir="in">${ICON.take} Recevoir</button>
       <button class="btn wide" data-act="stock-msg">${ICON.msg} Message de situation</button>
     </div>
@@ -242,7 +242,7 @@ function stockMessage(o) {
       L.push('');
     }
     if (lentRows.length) {
-      L.push(`MATÉRIEL TRANSMIS : ${pcs(lentRows, x => x.lentTotal)} pièce(s)`);
+      L.push(`MATÉRIEL DÉPOSÉ CHEZ UN COLLÈGUE : ${pcs(lentRows, x => x.lentTotal)} pièce(s)`);
       const people = new Map();
       for (const x of lentRows) for (const [who, q] of x.lent) { if (!people.has(who)) people.set(who, []); people.get(who).push(`${q} x ${o.detail === 'full' ? ref(x.item) : x.item.name}`); }
       for (const [who, rows] of people) L.push(`- Chez ${who} : ${rows.join(' ; ')}`);
@@ -332,7 +332,7 @@ function viewTrajets() {
   return `<div class="stack">
     <div class="tiles three">
       <div class="tile soft"><strong class="num">${recent.length}</strong><span>Mouvements sur 30 jours</span></div>
-      <div class="tile soft"><strong class="num">${recent.filter(e => e.cls === 'tr').length}</strong><span>Transmissions</span></div>
+      <div class="tile soft"><strong class="num">${recent.filter(e => e.cls === 'tr').length}</strong><span>Déposes à un collègue</span></div>
       <div class="tile soft"><strong class="num">${km >= 1 ? '≈ ' + Math.round(km) : '–'}</strong><span>km à vol d'oiseau</span></div>
     </div>
     ${[...days.entries()].map(([d, list]) => `<div class="stack tight"><div class="group-title">${esc(d)}</div><div class="card timeline">${list.map(e => `
@@ -349,55 +349,100 @@ function viewTrajets() {
   </div>`;
 }
 
-/* ================= Transmission : écran ================= */
+/* ================= Onglet Dépose : la liste des déposes à un collègue ================= */
+/* Où en est une dépose : collègue renseigné, matériel choisi, états complets, signatures. */
+function trSteps(t) {
+  const person = !!t.person, items = t.lines.length > 0, checked = items && !t.lines.some(l => trIssues(l).length), signed = t.status === 'done';
+  return { person, items, checked, signed, pct: Math.round(([person, items, checked, signed].filter(Boolean).length / 4) * 100) };
+}
+function viewDepose() {
+  const list = [...S.transfers].sort((a, b) => (b.doneAt || b.createdAt) - (a.doneAt || a.createdAt));
+  if (!list.length) {
+    return `<div class="card empty">
+      <div class="empty-ico">${ICON.give}</div>
+      <h2>Aucune dépose pour l'instant</h2>
+      <p class="muted">Quand vous laissez du matériel à un collègue, créez une dépose : vous choisissez le matériel, vous notez son état, vous signez tous les deux, et le bon PDF part au responsable.</p>
+      <button class="btn primary big block" data-act="tr-new" data-dir="out">Déposer du matériel à un collègue</button>
+      <button class="btn ghost block" data-act="tr-new" data-dir="in">Recevoir du matériel d'un collègue</button>
+    </div>`;
+  }
+  return `<div class="stack">${list.map(t => {
+    const st = trSteps(t), dot = (ok, label) => `<span class="dot ${ok ? 'done' : ''}"><i></i>${label}</span>`;
+    return `<a class="card sess stack tight" href="#/t/${t.id}">
+      <div class="row between"><div class="card-title grow">${trVerb(t)} ${esc(t.person || '…')}</div><span class="chip ${st.signed ? 'ok' : 'warn'}">${st.signed ? 'Validée' : 'À terminer'}</span></div>
+      <div class="muted small">${esc([fmtDT(t.doneAt || t.createdAt), t.place].filter(Boolean).join(' · '))}</div>
+      <div class="progress slim"><i style="width:${st.pct}%"></i></div>
+      <div class="dots">${dot(st.person, 'Collègue')}${dot(st.items, 'Matériel')}${dot(st.checked, 'État')}${dot(st.signed, 'Signatures')}<span class="dots-end muted num">${t.lines.reduce((a, l) => a + l.qty, 0)} pièce(s)</span></div>
+    </a>`;
+  }).join('')}
+    <button class="btn ghost block" data-act="tr-new" data-dir="in">${ICON.take} Recevoir du matériel d'un collègue</button>
+  </div>
+  <button class="fab" data-act="tr-new" data-dir="out">+ Nouvelle dépose</button>`;
+}
+
+/* ================= Une dépose, étape par étape (comme une formation) ================= */
 function viewTransfer(t) {
-  const ro = t.status === 'done', bad = t.lines.filter(l => trIssues(l).length).length;
+  const ro = t.status === 'done', out = t.dir === 'out', st = trSteps(t), shots = t.shots || [];
+  const bad = t.lines.filter(l => trIssues(l).length).length, pieces = t.lines.reduce((a, l) => a + l.qty, 0);
+  const cur = !st.person ? 1 : !st.items ? 2 : !st.checked ? 3 : !st.signed ? 4 : 5;
+  const step = (n, done, locked, title, hint, body) => `<div class="step ${done ? 'done' : ''} ${locked ? 'locked' : ''} ${cur === n ? 'current' : ''}"><div class="step-n">${done ? ICON.check : locked ? ICON.lock : n}</div><div class="grow stack tight">
+      <h3>${title}</h3><p class="muted small">${hint}</p>${body || ''}</div></div>`;
   const rows = t.lines.map(l => {
     const info = lineInfo(l), is = trIssues(l);
     const chips = (l.state ? `<span class="chip ${STATES[l.state].cls}">${STATES[l.state].label}</span>` : '<span class="chip todo">À faire</span>')
       + (l.state && is.length ? `<span class="chip warn wrap">Manque : ${esc(is.join(', '))}</span>` : '');
     return `<button class="item ${!is.length ? (l.state === 'ok' ? 'is-ok' : 'is-bad') : ''}" data-act="tr-line" data-id="${l.itemId}">
       <span class="qty-badge">${l.qty}</span>
-      <span class="item-main"><span class="item-name">${esc(info.name)}</span><br><span class="item-sub">${esc([CATS[info.cat] ? CATS[info.cat].label : '', info.code, l.photos.length ? l.photos.length + ' photo(s)' : ''].filter(Boolean).join(' · '))}</span></span>
+      <span class="item-main"><span class="item-name">${esc(info.name)}</span><br><span class="item-sub">${esc([info.code, l.photos.length ? l.photos.length + ' photo(s)' : ''].filter(Boolean).join(' · '))}</span></span>
       <span class="item-side">${chips}</span></button>`;
   }).join('');
-  const shots = t.shots || [];
-  const missing = [!t.person ? 'le nom de la personne' : '', !t.lines.length ? 'le matériel' : '', bad ? `${bad} matériel(s) à compléter` : ''].filter(Boolean);
+  const mgr = [S.settings.manager, S.settings.managerEmail].filter(Boolean).join(' · ');
+  const missing = [!st.person ? 'le nom du collègue' : '', !st.items ? 'le matériel' : '', bad ? `${bad} matériel(s) à compléter` : ''].filter(Boolean);
   return `<div class="stack">
     <div class="card hero stack tight">
-      <div class="row between"><h2 class="grow">${trVerb(t)} ${esc(t.person || '…')}</h2><span class="chip ${ro ? 'ok' : 'warn'}">${ro ? 'Validée' : 'Brouillon'}</span></div>
+      <div class="row between"><h2 class="grow">${trVerb(t)} ${esc(t.person || '…')}</h2><span class="chip ${ro ? 'ok' : 'warn'}">${ro ? 'Validée' : 'En cours'}</span></div>
+      <div class="progress slim"><i style="width:${st.pct}%"></i></div>
       <dl class="info">
         <dt>Référence</dt><dd>${trRef(t)}</dd>
-        <dt>Contact</dt><dd>${esc(t.contact) || '—'}</dd>
         <dt>Lieu</dt><dd>${esc(t.place) || '—'}</dd>
         ${t.note ? `<dt>Remarque</dt><dd>${esc(t.note)}</dd>` : ''}
-        ${ro ? `<dt>Validée le</dt><dd>${fmtDT(t.doneAt)}</dd><dt>Signatures</dt><dd>${esc(t.sigMe ? t.sigMe.name : '—')}${t.sigOther ? ' · ' + esc(t.sigOther.name) : ' · autre partie non signée'}</dd>` : ''}
+        <dt>Responsable</dt><dd>${esc(mgr) || 'à renseigner dans les réglages'}</dd>
       </dl>
-      ${ro ? '' : '<div class="row"><button class="btn" data-act="tr-edit">Modifier</button></div>'}
     </div>
     ${ro ? '' : '<div class="card stack tight"><div class="geo" data-geo><i></i><span>Recherche de la position…</span></div></div>'}
-    ${t.lines.length ? `<div class="list">${rows}</div>` : `<div class="card empty-s"><p class="muted">${t.dir === 'out' ? 'Choisissez le matériel que vous transmettez.' : 'Choisissez le matériel que vous recevez.'}</p></div>`}
-    ${ro ? '' : `<button class="btn ${t.lines.length ? '' : 'primary'} block" data-act="tr-pick">${t.lines.length ? 'Modifier la liste du matériel' : 'Choisir le matériel'}</button>
-      ${t.lines.some(l => !l.state) ? '<button class="btn block" data-act="tr-bulk">Tout le reste est conforme</button>' : ''}`}
-    <div class="card proof stack">
-      <div class="row between"><h3 class="grow row">${ICON.cam}<span>Photo d'ensemble du lot</span></h3><span class="chip ${shots.length ? 'ok' : 'todo'}">${shots.length ? shots.length + ' photo(s)' : 'Facultatif'}</span></div>
-      ${shots.length ? `<div class="thumbs">${shots.map(id => `<button data-act="tr-shot-view" data-id="${id}" aria-label="Voir la photo"><img data-photo="${id}" alt="Photo du lot"></button>`).join('')}</div>` : ''}
-      ${ro ? '' : `<button class="btn block" data-act="tr-shot">${ICON.cam} Photographier le lot</button>`}
+
+    <div class="card steps">
+      ${step(1, st.person, false, out ? 'Collègue qui reçoit' : 'Collègue qui remet',
+        esc([t.person, t.contact].filter(Boolean).join(' · ')) || 'Indiquez son nom.',
+        ro ? '' : '<button class="btn block" data-act="tr-edit">Modifier</button>')}
+      ${step(2, st.items, false, out ? 'Matériel déposé' : 'Matériel reçu',
+        st.items ? `${t.lines.length} référence(s), ${pieces} pièce(s).` : (out ? 'Choisissez le matériel que vous laissez à votre collègue.' : 'Choisissez le matériel que vous recevez.'),
+        ro ? '' : `<button class="btn ${cur === 2 ? 'primary' : ''} block" data-act="tr-pick">${st.items ? 'Modifier la liste' : 'Choisir le matériel'}</button>`)}
+      ${step(3, st.checked, !st.items, 'État du matériel et photos',
+        !st.items ? 'Disponible quand le matériel est choisi.' : `${t.lines.length - bad} / ${t.lines.length} contrôlés.${ro ? '' : ' Touchez chaque matériel pour noter son état.'}`,
+        st.items ? `<div class="list">${rows}</div>
+          ${!ro && t.lines.some(l => !l.state) ? '<button class="btn block" data-act="tr-bulk">Tout le reste est conforme</button>' : ''}
+          ${shots.length ? `<div class="thumbs">${shots.map(id => `<button data-act="tr-shot-view" data-id="${id}" aria-label="Voir la photo"><img data-photo="${id}" alt="Photo du lot"></button>`).join('')}</div>` : ''}
+          ${ro ? '' : `<button class="btn block" data-act="tr-shot">${ICON.cam} Photo d'ensemble du lot${shots.length ? ' (' + shots.length + ')' : ''}</button>`}` : '')}
+      ${step(4, st.signed, !st.checked && !ro, 'Signatures',
+        ro ? `Validée le ${fmtDT(t.doneAt)}. ${esc(t.sigMe ? t.sigMe.name : '')}${t.sigOther ? ' et ' + esc(t.sigOther.name) + ' ont signé.' : ' a signé ; votre collègue n\'a pas signé.'}`
+          : missing.length ? `Reste avant de signer : ${esc(missing.join(', '))}.` : 'Vous signez, puis votre collègue signe sur ce téléphone.',
+        ro ? '' : `<button class="btn ${cur === 4 ? 'primary' : ''} block" data-act="tr-validate">Valider et faire signer</button>`)}
+      ${step(5, false, !st.items, 'Bon PDF pour le responsable',
+        ro ? 'Bon complet, prêt à envoyer au responsable.' : !st.items ? 'Disponible quand le matériel est choisi.' : 'Brouillon possible dès maintenant. Il sera complet après les signatures.',
+        st.items ? `<button class="btn ${ro ? 'primary' : ''} block" data-act="tr-pdf">${ICON.pdf} ${ro ? 'Générer et envoyer le bon' : 'Voir le brouillon du bon'}</button>` : '')}
     </div>
-    ${ro
-      ? `<button class="btn primary big block" data-act="tr-pdf">${ICON.pdf} Bon de transmission (PDF)</button>
-         <button class="btn ghost block" data-act="tr-reopen">Rouvrir pour corriger</button>`
-      : `${missing.length ? `<p class="muted small center">Reste avant de valider : ${esc(missing.join(', '))}.</p>` : '<div class="banner ok center">Tout est prêt : il ne manque que les signatures.</div>'}
-         <button class="btn ${missing.length ? '' : 'primary'} big block" data-act="tr-validate">Valider et faire signer</button>`}
-    <button class="btn danger block" data-act="tr-del">Supprimer cette ${t.dir === 'out' ? 'transmission' : 'réception'}</button>
+
+    ${ro ? '<button class="btn ghost block" data-act="tr-reopen">Rouvrir pour corriger</button>' : ''}
+    <button class="btn danger block" data-act="tr-del">Supprimer cette ${out ? 'dépose' : 'réception'}</button>
   </div>`;
 }
 
 function transferForm(t, dir) {
   const v = t || { dir, person: '', contact: '', place: '', note: '' };
   openSheet(`<form class="pad stack" data-form="transfer" data-id="${t ? t.id : ''}" data-dir="${v.dir}">
-    <h2>${v.dir === 'out' ? 'Transmettre du matériel' : 'Recevoir du matériel'}</h2>
-    <p class="muted small">${v.dir === 'out' ? 'Vous remettez du matériel à une personne de la société : elle signe sur votre téléphone et le bon PDF fait foi.' : 'Une personne de la société vous remet du matériel : il rejoint votre stock.'}</p>
+    <h2>${v.dir === 'out' ? 'Déposer du matériel à un collègue' : 'Recevoir du matériel d\'un collègue'}</h2>
+    <p class="muted small">${v.dir === 'out' ? 'Vous laissez du matériel à un collègue : il signe sur votre téléphone, et le bon PDF part au responsable.' : 'Un collègue vous remet du matériel : il rejoint votre stock, et le bon PDF part au responsable.'}</p>
     <label class="field"><span>${v.dir === 'out' ? 'Personne qui reçoit' : 'Personne qui remet'}</span><input id="f-person" name="person" list="f-people" value="${esc(v.person)}" required autocomplete="off" placeholder="Prénom Nom"></label>
     <datalist id="f-people">${personList().map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>
     ${field('E-mail ou téléphone (pour lui envoyer le bon)', 'contact', v.contact)}
@@ -425,7 +470,7 @@ function openTrPicker(t) {
   const avail = x => (t.dir === 'out' ? x.moi : (x.lent.get(t.person) || 0));
   let q = '';
   const sh = openSheet(`<div class="pad stack">
-    <h2>${t.dir === 'out' ? 'Matériel transmis' : 'Matériel reçu'}</h2>
+    <h2>${t.dir === 'out' ? 'Matériel déposé' : 'Matériel reçu'}</h2>
     <div class="row"><input class="input grow" id="trp-q" type="search" placeholder="Rechercher"><button class="btn" data-p="scan">${ICON.scan} Scanner</button></div>
     <div class="stack tight" id="trp-list"></div>
     <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn primary" data-p="save"></button></div>
@@ -486,7 +531,7 @@ function openTrLine(t, startId) {
       ${refPhoto(info.photo)}
       ${last ? `<div class="banner info stack tight"><div><strong>Dernier état connu :</strong> ${STATES[last.state].label}, le ${fmtDT(last.at)}${last.defects.length ? '<br>' + esc(last.defects.join(' ; ')) : ''}</div>
         ${ro ? '' : '<button class="btn block" data-k="same">État inchangé : reprendre</button>'}</div>` : ''}
-      <div class="stack tight"><span class="label">Quantité ${t.dir === 'out' ? 'transmise' : 'reçue'}</span>
+      <div class="stack tight"><span class="label">Quantité ${t.dir === 'out' ? 'déposée' : 'reçue'}</span>
         <span class="stepper"><button data-k="minus" ${dis} aria-label="Moins">−</button><input id="trl-qty" type="number" inputmode="numeric" min="1" value="${l.qty}" ${dis} aria-label="Quantité"><button data-k="plus" ${dis} aria-label="Plus">+</button></span></div>
       <div class="stack tight"><span class="label">État au moment de la remise</span>
         <div class="seg three-opt">${['ok', 'defaut', 'hs'].map(k => `<button data-k="state" data-v="${k}" class="${STATES[k].cls} ${l.state === k ? 'on' : ''}" ${dis}>${STATES[k].label}</button>`).join('')}</div></div>
@@ -581,7 +626,7 @@ Object.assign(ACT, {
     }
     Object.assign(t, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), sigMe: me, sigOther: other });
     save(); buzz(40); render();
-    toast(`${t.dir === 'out' ? 'Transmission' : 'Réception'} validée : le stock est à jour.`, 3500);
+    toast(`${t.dir === 'out' ? 'Dépose' : 'Réception'} validée : le stock est à jour.`, 3500);
     if (typeof makeTransferPdf === 'function') makeTransferPdf(t);
   },
   async 'tr-reopen'() {
@@ -590,9 +635,9 @@ Object.assign(ACT, {
   },
   async 'tr-del'() {
     const t = R.t;
-    if (!(await confirmBox(`Supprimer cette ${t.dir === 'out' ? 'transmission' : 'réception'} et ses photos ? Le stock sera recalculé sans elle.`, 'Supprimer', true))) return;
+    if (!(await confirmBox(`Supprimer cette ${t.dir === 'out' ? 'dépose' : 'réception'} et ses photos ? Le stock sera recalculé sans elle.`, 'Supprimer', true))) return;
     for (const id of trPhotoIds(t)) await DB.del('photos', id).catch(() => {});
-    S.transfers = S.transfers.filter(x => x.id !== t.id); save(); location.hash = '#/stock';
+    S.transfers = S.transfers.filter(x => x.id !== t.id); save(); location.hash = '#/depose';
   },
   'tr-pdf'() { if (typeof makeTransferPdf === 'function') makeTransferPdf(R.t); }
 });

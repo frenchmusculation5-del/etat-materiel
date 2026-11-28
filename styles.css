@@ -392,3 +392,9 @@ button.tile.on { border-color: var(--brand); background: var(--brand-soft); }
 .subtabs button { flex: 1 0 auto; min-height: 42px; padding: 4px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 650; white-space: nowrap; transition: background-color .15s ease, color .15s ease; }
 .subtabs button .num { font-weight: 500; opacity: .8; }
 .subtabs button.on { background: var(--brand); color: var(--brand-ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--brand) 30%, transparent); }
+
+/* Réglages : bouton dans la barre du haut (les onglets du bas sont réservés au travail courant) */
+#bar-set { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px; border-radius: 50%; color: inherit; }
+#bar-set:active { background: rgba(255, 255, 255, .16); }
+#bar-set svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.steps .step .list { box-shadow: none; }

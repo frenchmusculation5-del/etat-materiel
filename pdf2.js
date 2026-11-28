@@ -120,20 +120,20 @@ async function buildTransfer(t) {
   const org = S.settings.org || 'Organisme de formation', me = (t.sigMe && t.sigMe.name) || S.settings.trainer || 'Le formateur', other = t.person || 'Personne non précisée';
   const out = t.dir === 'out', giver = out ? me : other, receiver = out ? other : me, done = t.status === 'done';
   const pieces = t.lines.reduce((a, l) => a + l.qty, 0), reserves = t.lines.filter(l => l.state && l.state !== 'ok');
-  k.header(org, 'Bon de transmission de matériel', `De ${giver} à ${receiver}`);
+  k.header(org, out ? 'Bon de dépose de matériel à un collègue' : 'Bon de réception de matériel', `De ${giver} à ${receiver}`);
   k.infos([['Remis par', giver], ['Reçu par', receiver], ['Date et heure', done ? fmtDT(t.doneAt) : 'Non validé'], ['Référence', trRef(t)],
     ['Lieu de la remise', t.place || '-'], ['Contact', t.contact || '-'],
     ['Position GPS', done ? fmtGeo(t.geo) : '-'], ['Matériel', `${t.lines.length} référence(s), ${pieces} pièce(s)`]]);
-  if (!done) k.banner('Brouillon : cette transmission n\'est pas encore validée ni signée.', 'WARN');
-  else if (!reserves.length) k.banner('Matériel transmis complet et conforme.', 'OK');
-  else k.banner(`${reserves.length} matériel(s) transmis avec réserve : voir le détail.`, reserves.some(l => l.state === 'hs') ? 'BAD' : 'WARN');
+  if (!done) k.banner('Brouillon : cette remise n\'est pas encore validée ni signée.', 'WARN');
+  else if (!reserves.length) k.banner('Matériel remis complet et conforme.', 'OK');
+  else k.banner(`${reserves.length} matériel(s) remis avec réserve : voir le détail.`, reserves.some(l => l.state === 'hs') ? 'BAD' : 'WARN');
   if (done && t.geo) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...C.BR);
     doc.textWithLink(T('Voir sur une carte le lieu de la remise'), M, k.y - 1, { url: `https://www.openstreetmap.org/?mlat=${t.geo.lat}&mlon=${t.geo.lon}#map=18/${t.geo.lat}/${t.geo.lon}` });
     k.y += 5;
   }
 
-  k.section('Matériel transmis', `${pieces} pièce(s)`);
+  k.section(out ? 'Matériel déposé' : 'Matériel reçu', `${pieces} pièce(s)`);
   const stCol = { Conforme: C.OK, 'Défaut': C.WARN, 'Hors service': C.BAD };
   k.tbl({
     head: [['N°', 'Désignation', 'Catégorie', 'Code / N° série', 'Qté', 'État', 'Défauts et remarques']],
@@ -160,8 +160,8 @@ async function buildTransfer(t) {
   const theirs = [out ? 'Reçu par' : 'Remis par', t.sigOther, done ? `${other} : non signé (personne absente)` : 'Non signé', when];
   k.signatures(out ? [mine, theirs, ['Visa du responsable', null, ' ', '']] : [theirs, mine, ['Visa du responsable', null, ' ', '']]);
   k.txt('Les photos portent la date, l\'heure et la position relevées par le téléphone au moment de la prise de vue.', M, k.y, { size: 7.5, color: C.MUT });
-  const pages = k.finish(`Bon de transmission ${trRef(t)} - de ${giver} à ${receiver}`, `${org} - ${trRef(t)}`);
-  return { doc, pages, name: `Bon-de-transmission_${slug(other)}_${today()}.pdf`, giver, receiver, reserves: reserves.length, pieces };
+  const pages = k.finish(`${out ? 'Bon de dépose' : 'Bon de réception'} ${trRef(t)} - de ${giver} à ${receiver}`, `${org} - ${trRef(t)}`);
+  return { doc, pages, name: `${out ? 'Bon-de-depose' : 'Bon-de-reception'}_${slug(other)}_${today()}.pdf`, giver, receiver, reserves: reserves.length, pieces };
 }
 
 /* Volet commun « document prêt » : envoyer, télécharger, aperçu. */
@@ -171,7 +171,7 @@ function sharePdfSheet(out, o) {
   const sh = openSheet(`<div class="pad stack">
     <h2>${esc(o.title)}</h2>
     <div class="banner ${o.tone}">${esc(o.verdict)}</div>
-    <p class="muted small">${out.pages} page(s), ${(blob.size / 1048576).toFixed(1)} Mo.${o.email ? ' Destinataire : ' + esc(o.email) : ''}</p>
+    <p class="muted small">${out.pages} page(s), ${blob.size < 104858 ? Math.round(blob.size / 1024) + ' Ko' : (blob.size / 1048576).toFixed(1) + ' Mo'}. ${o.email ? 'Destinataire : ' + esc(o.email) : 'Aucun e-mail de responsable : renseignez-le dans les réglages.'}${o.cc ? ' · copie à ' + esc(o.cc) : ''}</p>
     <button class="btn primary big block" data-r="send">${esc(o.sendLabel)}</button>
     ${canShare ? '' : '<p class="muted small">Sur cet appareil, le PDF est d\'abord téléchargé puis votre messagerie s\'ouvre : joignez-y le fichier.</p>'}
     <button class="btn block" data-r="save">Télécharger le PDF</button>
@@ -186,7 +186,7 @@ function sharePdfSheet(out, o) {
         catch (err) { if (err && err.name !== 'AbortError') toast('Partage impossible. Téléchargez le PDF puis envoyez-le.'); }
       } else {
         downloadBlob(blob, out.name);
-        location.href = `mailto:${encodeURIComponent(o.email || '')}?subject=${encodeURIComponent(o.subject)}&body=${encodeURIComponent(o.body)}`;
+        location.href = `mailto:${encodeURIComponent(o.email || '')}?${o.cc ? 'cc=' + encodeURIComponent(o.cc) + '&' : ''}subject=${encodeURIComponent(o.subject)}&body=${encodeURIComponent(o.body)}`;
       }
     }
   });
@@ -198,11 +198,14 @@ async function makeTransferPdf(t) {
   let out;
   try { out = await buildTransfer(t); } catch (e) { console.error(e); return toast('Le bon n\'a pas pu être généré.'); }
   hideToast();
-  const verdict = t.status !== 'done' ? 'Brouillon : transmission non validée.' : out.reserves ? `${out.reserves} matériel(s) transmis avec réserve.` : 'Matériel transmis complet et conforme.';
-  const mail = /@/.test(t.contact || '') ? t.contact : (S.settings.managerEmail || '');
+  const out2 = t.dir === 'out', what = out2 ? 'dépose' : 'réception';
+  const verdict = t.status !== 'done' ? `Brouillon : ${what} non validée.` : out.reserves ? `${out.reserves} matériel(s) remis avec réserve.` : 'Matériel remis complet et conforme.';
+  const cc = /@/.test(t.contact || '') ? t.contact.trim() : '';
   sharePdfSheet(out, {
-    title: 'Bon de transmission prêt', verdict, tone: t.status !== 'done' || out.reserves ? 'warn' : 'ok', email: mail, sendLabel: 'Envoyer le bon',
-    subject: `Bon de transmission de matériel - ${out.giver} à ${out.receiver}`,
-    body: `Bonjour,\n\nVeuillez trouver ci-joint le bon de transmission du matériel remis par ${out.giver} à ${out.receiver}${t.doneAt ? ' le ' + fmtDT(t.doneAt) : ''} (${out.pieces} pièce(s)).\n\n${verdict}\n\nCordialement,\n${S.settings.trainer || ''}`
+    title: `Bon de ${what} prêt`, verdict, tone: t.status !== 'done' || out.reserves ? 'warn' : 'ok',
+    email: S.settings.managerEmail || '', cc, sendLabel: 'Envoyer au responsable',
+    subject: `Bon de ${what} de matériel - ${out.giver} à ${out.receiver}`,
+    body: `Bonjour${S.settings.manager ? ' ' + S.settings.manager : ''},\n\nVeuillez trouver ci-joint le bon de ${what} du matériel remis par ${out.giver} à ${out.receiver}${t.doneAt ? ' le ' + fmtDT(t.doneAt) : ''}${t.place ? ' (' + t.place + ')' : ''} : ${t.lines.length} référence(s), ${out.pieces} pièce(s).\n\n${verdict}\n\nCordialement,\n${S.settings.trainer || ''}`
   });
 }
+

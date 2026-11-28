@@ -807,7 +807,8 @@ function parseRoute() {
       return { name: 'session', s };
     }
   }
-  if (p[0] === 't' && p[1]) { const t = S.transfers.find(x => x.id === p[1]); return t ? { name: 'transfer', t } : { name: 'stock' }; }
+  if (p[0] === 't' && p[1]) { const t = S.transfers.find(x => x.id === p[1]); return t ? { name: 'transfer', t } : { name: 'depose' }; }
+  if (p[0] === 'depose') return { name: 'depose' };
   if (p[0] === 'stock') return { name: 'stock' };
   if (p[0] === 'trajets') return { name: 'trajets' };
   if (p[0] === 'materiel') return { name: 'materiel' };
@@ -825,15 +826,17 @@ function render() {
   }
   else if (R.name === 'stock') { html = viewStock(); title = 'Mon stock'; tab = 'stock'; }
   else if (R.name === 'trajets') { html = viewTrajets(); title = 'Trajets'; tab = 'trajets'; }
-  else if (R.name === 'transfer') { html = viewTransfer(R.t); title = R.t.dir === 'out' ? 'Transmission' : 'Réception'; back = '#/stock'; tab = 'stock'; }
+  else if (R.name === 'depose') { html = viewDepose(); title = 'Dépose à un collègue'; tab = 'depose'; }
+  else if (R.name === 'transfer') { html = viewTransfer(R.t); title = R.t.dir === 'out' ? 'Dépose à un collègue' : 'Réception'; back = '#/depose'; tab = 'depose'; }
   else if (R.name === 'materiel') { html = viewInventory(); title = 'Matériel'; tab = 'materiel'; }
-  else if (R.name === 'reglages') { html = viewSettings(); title = 'Réglages'; tab = 'reglages'; }
+  else if (R.name === 'reglages') { html = viewSettings(); title = 'Réglages'; tab = 'reglages'; back = '#/'; }
   else html = viewHome();
 
   $('#view').innerHTML = html;
   $('#bar-title').textContent = title;
   const b = $('#bar-back'); b.hidden = !back; if (back) b.setAttribute('href', back);
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  $('#bar-set').hidden = R.name === 'reglages';
   const key = location.hash;
   if (key !== lastRouteKey) {
     window.scrollTo(0, 0); lastRouteKey = key; phaseFilter = 'all';

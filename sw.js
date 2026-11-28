@@ -1,5 +1,5 @@
 /* Service worker : rend l'application utilisable sans réseau en salle de formation. */
-const CACHE = 'etat-materiel-v9';
+const CACHE = 'etat-materiel-v10';
 const LOCAL = ['./', 'index.html', 'styles.css', 'app.js', 'pdf.js', 'ai.js', 'stock.js', 'pdf2.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CDN = [
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
