@@ -110,7 +110,7 @@ async function aiAnalyse({ s, ph, c, info, before }, signal) {
   const image = b => ({ type: 'image', source: { type: 'base64', media_type: b.media_type, data: b.data } });
   const content = [];
   if (ref) content.push({ type: 'text', text: 'Photo de référence : le même matériel en bon état.' }, image(ref));
-  content.push({ type: 'text', text: `Photo${shots.length > 1 ? 's' : ''} à inspecter, prise${shots.length > 1 ? 's' : ''} à l'instant (${PHASES[ph].label.toLowerCase()}) :` }, ...shots.map(image));
+  content.push({ type: 'text', text: `Photo${shots.length > 1 ? 's' : ''} à inspecter, prise${shots.length > 1 ? 's' : ''} à l'instant (${PHASES[ph] ? PHASES[ph].label.toLowerCase() : 'transmission du matériel'}) :` }, ...shots.map(image));
   content.push({ type: 'text', text: [
     `Matériel : ${info.name}`,
     `Catégorie : ${CATS[info.cat] ? CATS[info.cat].label : 'Autre'}`,

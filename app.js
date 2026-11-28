@@ -127,7 +127,13 @@ const DB = {
   clear: s => DB.tx(s, 'readwrite', o => o.clear())
 };
 
-let S = { items: [], sessions: [], settings: {} };
+let S = { items: [], sessions: [], transfers: [], moves: [], settings: {} };
+/* Remet d'aplomb un état chargé (ancienne version, sauvegarde) : listes présentes, réglages complétés. */
+function fixState() {
+  S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
+  S.transfers = S.transfers || []; S.moves = S.moves || [];
+  S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
+}
 let R = { name: 'home' };
 let lastRouteKey = '';
 function save() {
@@ -663,7 +669,9 @@ function viewPhase(s, ph) {
 
 let invFilter = 'all', invQ = '';
 function invListHTML() {
-  const q = norm(invQ);
+  const q = norm(invQ), stock = typeof stockState === 'function' ? stockState() : null;
+  /* Où se trouve le matériel, quand tout n'est pas au box. */
+  const where = i => { const x = stock && stock.get(i.id); return !x ? '' : [x.moi ? 'avec moi : ' + x.moi : '', x.lentTotal ? 'transmis : ' + x.lentTotal : '', x.manquant ? 'manquant : ' + x.manquant : ''].filter(Boolean).join(', '); };
   const list = S.items.filter(i => (invFilter === 'all' || i.cat === invFilter) &&
     (!q || [i.name, i.code, i.serial, i.location].some(v => norm(v).includes(q))));
   if (!S.items.length) {
@@ -679,7 +687,7 @@ function invListHTML() {
     return `<div class="stack tight"><div class="group-title">${CATS[cat].label} (${sub.length})</div><div class="list">${sub.map(i =>
       `<button class="item" data-act="item-edit" data-id="${i.id}">
         ${refPhoto(i.photo, 'thumb')}
-        <span class="item-main"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([i.code, i.serial ? 'N° ' + i.serial : '', i.location].filter(Boolean).join(' · '))}</span></span>
+        <span class="item-main"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([i.code, i.serial ? 'N° ' + i.serial : '', i.location, where(i)].filter(Boolean).join(' · '))}</span></span>
         <span class="qty-badge">${i.qty}</span>
       </button>`).join('')}</div></div>`;
   }).join('');
@@ -705,7 +713,16 @@ function viewSettings() {
   const st = S.settings;
   const setField = (label, key, type = 'text', ph = '') =>
     `<label class="field"><span>${label}</span><input id="set-${key}" data-set="${key}" type="${type}" value="${esc(st[key])}" placeholder="${esc(ph)}"></label>`;
+  const installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return `<div class="stack">
+    <div class="card stack tight">
+      <h3>Raccourci sur le téléphone</h3>
+      ${installed ? '<p class="small"><span class="chip ok">Installée</span> <span class="muted">l\'application s\'ouvre depuis son icône, comme une application normale.</span></p>'
+        : deferredInstall ? '<p class="muted small">Ajoute l\'icône « État Matériel » sur l\'écran d\'accueil : l\'application s\'ouvre alors en plein écran, même sans réseau.</p><button class="btn primary block" data-act="install" id="install-btn">Installer sur l\'écran d\'accueil</button>'
+        : ios ? '<p class="muted small">Sur iPhone, ouvrez cette page dans <strong>Safari</strong>, touchez le bouton <strong>Partager</strong> (carré avec une flèche), puis <strong>Sur l\'écran d\'accueil</strong>.</p>'
+        : '<p class="muted small">Dans <strong>Chrome</strong>, ouvrez le menu <strong>⋮</strong> en haut à droite, puis touchez <strong>Ajouter à l\'écran d\'accueil</strong> ou <strong>Installer l\'application</strong>.</p>'}
+    </div>
     <div class="card stack">
       <h3>Informations du rapport</h3>
       ${setField('Organisme (en-tête du PDF)', 'org', 'text', 'Ex. Centre de formation Automatismes')}
@@ -733,7 +750,6 @@ function viewSettings() {
       <p class="muted small">Tout est enregistré sur ce téléphone, même sans réseau. Faites une sauvegarde de temps en temps.</p>
       <button class="btn block" data-act="backup">Exporter une sauvegarde</button>
       <label class="btn block">Restaurer une sauvegarde<input id="import-file" type="file" accept="application/json,.json" hidden></label>
-      <button class="btn block" data-act="install" id="install-btn" ${deferredInstall ? '' : 'hidden'}>Installer sur l'écran d'accueil</button>
       <button class="btn danger block" data-act="wipe">Tout effacer</button>
     </div>
   </div>`;
@@ -749,6 +765,9 @@ function parseRoute() {
       return { name: 'session', s };
     }
   }
+  if (p[0] === 't' && p[1]) { const t = S.transfers.find(x => x.id === p[1]); return t ? { name: 'transfer', t } : { name: 'stock' }; }
+  if (p[0] === 'stock') return { name: 'stock' };
+  if (p[0] === 'trajets') return { name: 'trajets' };
   if (p[0] === 'materiel') return { name: 'materiel' };
   if (p[0] === 'reglages') return { name: 'reglages' };
   return { name: 'home' };
@@ -762,6 +781,9 @@ function render() {
     if (p.status === 'todo') { p.status = 'open'; p.startedAt = Date.now(); save(); }
     html = viewPhase(R.s, R.ph); title = PHASES[R.ph].label; back = '#/f/' + R.s.id;
   }
+  else if (R.name === 'stock') { html = viewStock(); title = 'Mon stock'; tab = 'stock'; }
+  else if (R.name === 'trajets') { html = viewTrajets(); title = 'Trajets'; tab = 'trajets'; }
+  else if (R.name === 'transfer') { html = viewTransfer(R.t); title = R.t.dir === 'out' ? 'Transmission' : 'Réception'; back = '#/stock'; tab = 'stock'; }
   else if (R.name === 'materiel') { html = viewInventory(); title = 'Matériel'; tab = 'materiel'; }
   else if (R.name === 'reglages') { html = viewSettings(); title = 'Réglages'; tab = 'reglages'; }
   else html = viewHome();
@@ -776,9 +798,11 @@ function render() {
     // Petit fondu à chaque changement d'écran.
     const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   }
-  if (R.name === 'phase') hydratePhotos($('#view'));
+  if (R.name === 'phase' || R.name === 'transfer') hydratePhotos($('#view'));
   if (R.name === 'reglages' && typeof aiRefreshStatus === 'function') aiRefreshStatus();
-  if (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') { Geo.start(); updateGeo(); } else Geo.stop();
+  // La position est suivie tant qu'un contrôle ou une transmission est en cours de saisie.
+  const live = (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') || (R.name === 'transfer' && R.t.status !== 'done');
+  if (live) { Geo.start(); updateGeo(); } else Geo.stop();
 }
 
 /* ================= Formulaires ================= */
@@ -1145,8 +1169,7 @@ async function importBackup(file) {
   try { data = JSON.parse(await file.text()); } catch (e) { return toast('Fichier illisible.'); }
   if (!data || data.app !== 'etat-materiel' || !data.state) return toast('Ce fichier n\'est pas une sauvegarde de l\'application.');
   if (!(await confirmBox('Restaurer cette sauvegarde ? Les données actuelles de ce téléphone seront remplacées.', 'Restaurer', true))) return;
-  S = data.state; S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
-  S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
+  S = data.state; fixState();
   await DB.clear('photos').catch(() => {}); photoCache.clear();
   for (const p of data.photos || []) await DB.put('photos', p.id, p).catch(() => {});
   await save(); toast('Sauvegarde restaurée.'); location.hash = '#/'; render();
@@ -1182,7 +1205,7 @@ const ACT = {
   'session-edit'() { sessionForm(R.s); },
   async 'session-del'() {
     const s = R.s;
-    if (!(await confirmBox(`Supprimer « ${s.title} » avec ses contrôles et ses photos ? Cette action est définitive.`, 'Supprimer', true))) return;
+    if (!(await confirmBox(`Supprimer « ${s.title} » avec ses contrôles et ses photos ? Le stock sera recalculé sans elle. Cette action est définitive.`, 'Supprimer', true))) return;
     for (const id of sessionPhotoIds(s)) await DB.del('photos', id).catch(() => {});
     S.sessions = S.sessions.filter(x => x.id !== s.id); save(); location.hash = '#/';
   },
@@ -1299,8 +1322,8 @@ const ACT = {
   demo() { loadDemo(); },
   backup() { exportBackup(); },
   async wipe() {
-    if (!(await confirmBox('Effacer tout le matériel, toutes les formations et toutes les photos de ce téléphone ? Cette action est définitive.', 'Tout effacer', true))) return;
-    S = { items: [], sessions: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
+    if (!(await confirmBox('Effacer tout le matériel, toutes les formations, les transmissions et toutes les photos de ce téléphone ? Cette action est définitive.', 'Tout effacer', true))) return;
+    S = { items: [], sessions: [], transfers: [], moves: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
     await DB.clear('photos').catch(() => {}); photoCache.clear(); await save();
     await DB.del('kv', 'aiKey').catch(() => {}); // la clé d'analyse part avec le reste
     toast('Données effacées.'); location.hash = '#/'; render();
@@ -1322,8 +1345,7 @@ async function init() {
   } catch (e) {
     toast('Stockage indisponible : les données ne seront pas conservées (navigation privée ?).', 7000);
   }
-  S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
-  S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
+  fixState();
 
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]'); if (!el) return;
