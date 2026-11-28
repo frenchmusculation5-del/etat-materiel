@@ -149,7 +149,8 @@
       "serial": "PLATEAU N°14",
       "location": "",
       "notes": "Plateau tournant, vérins, liste d'E/S « I-Q maquette Plat V2 ». Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/PLATEAU-14.jpg"
+      "photo": "photos/PLATEAU-14.jpg",
+      "depot": "Ouest"
     },
     {
       "code": "PLATEAU3-1",
@@ -159,7 +160,106 @@
       "serial": "N°1 PLATEAU 3",
       "location": "",
       "notes": "Plateau tournant, vérin sans tige, vérin rotatif, liste d'E/S « I-Q maquette plat V3 ». Fiche reprise d'Atelier Schémas.",
+      "photo": "photos/PLATEAU3-1.jpg",
+      "depot": "Ouest"
+    },
+    {
+      "code": "PLATEAU2-E2",
+      "name": "Maquette plateau V2 - exemplaire 2 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU2-E3",
+      "name": "Maquette plateau V2 - exemplaire 3 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU2-E4",
+      "name": "Maquette plateau V2 - exemplaire 4 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU2-E5",
+      "name": "Maquette plateau V2 - exemplaire 5 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU3-E2",
+      "name": "Maquette plateau V3 - exemplaire 2 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérin sans tige, vérin rotatif. Numéro du plateau à relever sur son étiquette.",
       "photo": "photos/PLATEAU3-1.jpg"
+    },
+    {
+      "code": "PLATEAU3-E3",
+      "name": "Maquette plateau V3 - exemplaire 3 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérin sans tige, vérin rotatif. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU3-1.jpg"
+    },
+    {
+      "code": "PLATEAU3-E4",
+      "name": "Maquette plateau V3 - exemplaire 4 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérin sans tige, vérin rotatif. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU3-1.jpg"
+    },
+    {
+      "code": "PLATEAU3-E5",
+      "name": "Maquette plateau V3 - exemplaire 5 (n° à relever)",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérin sans tige, vérin rotatif. Numéro du plateau à relever sur son étiquette.",
+      "photo": "photos/PLATEAU3-1.jpg"
+    },
+    {
+      "code": "PC-10108",
+      "name": "PC portable en mallette (n° 10108)",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "10108",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Mallette noire. Nom et modèle à confirmer : étiquette floue sur la photo."
     },
     {
       "code": "OR 24020001",

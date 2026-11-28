@@ -140,7 +140,7 @@ function viewStock() {
   const every = [...stockState().values()], depots = depotList(), loose = every.some(x => !x.item.depot);
   if (stockDepot !== 'all' && stockDepot !== '' && !depots.includes(stockDepot)) stockDepot = 'all';
   const all = every.filter(inDepot), sum = f => all.reduce((t, x) => t + f(x), 0);
-  const chip = (k, label) => `<button data-act="stock-depot" data-d="${esc(k)}" class="${stockDepot === k ? 'on' : ''}">${esc(label)} (${every.filter(x => k === 'all' || (x.item.depot || '') === k).reduce((t, x) => t + x.item.qty, 0)})</button>`;
+  const chip = (k, label) => `<button data-act="stock-depot" data-d="${esc(k)}" class="${stockDepot === k ? 'on' : ''}">${esc(label)} <span class="num">(${every.filter(x => k === 'all' || (x.item.depot || '') === k).reduce((t, x) => t + x.item.qty, 0)})</span></button>`;
   const n = { moi: sum(x => x.moi), lent: sum(x => x.lentTotal), box: sum(x => x.box), manquant: sum(x => x.manquant) };
   if (stockTab === 'manquant' && !n.manquant) stockTab = 'moi';
   const drafts = S.transfers.filter(t => t.status !== 'done');
@@ -151,7 +151,7 @@ function viewStock() {
       <a class="btn primary block" href="#/materiel">Ouvrir le matériel</a></div>`;
   }
   return `<div class="stack">
-    ${depots.length ? `<div class="filters">${chip('all', 'Tous les stocks')}${depots.map(d => chip(d, 'Stock ' + d)).join('')}${loose ? chip('', 'Non classé') : ''}</div>` : ''}
+    ${depots.length ? `<div class="subtabs">${chip('all', 'Tous')}${depots.map(d => chip(d, d)).join('')}${loose ? chip('', 'Non classé') : ''}</div>` : ''}
     <div class="tiles">${tile('moi', 'Avec moi', 'brand')}${tile('lent', 'Transmis', 'info')}${tile('box', 'Au dépôt', 'soft')}${n.manquant ? tile('manquant', 'Manquant', 'bad') : ''}</div>
     <div class="actions">
       <button class="btn primary" data-act="tr-new" data-dir="out">${ICON.give} Transmettre</button>

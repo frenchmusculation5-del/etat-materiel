@@ -701,12 +701,14 @@ function viewPhase(s, ph) {
   ${ro ? '' : `<button class="fab" data-act="phase-scan">${ICON.scan} Scanner</button>`}`;
 }
 
-let invFilter = 'all', invQ = '';
+let invFilter = 'all', invQ = '', invDepot = 'all';
+/* Onglet de stock choisi dans l'écran Matériel : 'all' = tous, '' = non classé, sinon le nom du stock. */
+const invInDepot = i => invDepot === 'all' || (i.depot || '') === invDepot;
 function invListHTML() {
   const q = norm(invQ), stock = typeof stockState === 'function' ? stockState() : null;
   /* Où se trouve le matériel, quand tout n'est pas au box. */
   const where = i => { const x = stock && stock.get(i.id); return !x ? '' : [x.moi ? 'avec moi : ' + x.moi : '', x.lentTotal ? 'transmis : ' + x.lentTotal : '', x.manquant ? 'manquant : ' + x.manquant : ''].filter(Boolean).join(', '); };
-  const list = S.items.filter(i => (invFilter === 'all' || i.cat === invFilter) &&
+  const list = S.items.filter(i => invInDepot(i) && (invFilter === 'all' || i.cat === invFilter) &&
     (!q || [i.name, i.code, i.serial, i.location].some(v => norm(v).includes(q))));
   if (!S.items.length) {
     return `<div class="card empty"><h2>Aucun matériel enregistré</h2>
@@ -727,7 +729,12 @@ function invListHTML() {
   }).join('');
 }
 function viewInventory() {
+  const depots = depotList(), loose = S.items.some(i => !i.depot);
+  if (invDepot !== 'all' && invDepot !== '' && !depots.includes(invDepot)) invDepot = 'all';
+  if (invDepot === '' && !loose) invDepot = 'all';
+  const tabBtn = (k, label) => `<button data-act="inv-depot" data-d="${esc(k)}" class="${invDepot === k ? 'on' : ''}">${esc(label)} <span class="num">(${S.items.filter(i => k === 'all' || (i.depot || '') === k).length})</span></button>`;
   return `<div class="stack">
+    ${depots.length && S.items.length ? `<div class="subtabs">${tabBtn('all', 'Tous')}${depots.map(d => tabBtn(d, d)).join('')}${loose ? tabBtn('', 'Non classé') : ''}</div>` : ''}
     <div class="row">
       <input class="input grow" id="inv-q" type="search" placeholder="Rechercher un nom, un code, un n° de série" value="${esc(invQ)}">
     </div>
@@ -871,7 +878,7 @@ function sessionForm(s) {
 }
 
 function itemForm(it, preset = {}) {
-  const v = it || { name: '', cat: 'pc', code: preset.code || '', serial: '', qty: 1, location: '', notes: '' };
+  const v = it || { name: '', cat: 'pc', code: preset.code || '', serial: '', qty: 1, location: '', notes: '', depot: invDepot !== 'all' ? invDepot : '' };
   const qr = it ? qrSvg(it.code) : '';
   openSheet(`<form class="pad stack" data-form="item" data-id="${it ? it.id : ''}">
     <h2>${it ? 'Fiche matériel' : 'Nouveau matériel'}</h2>
@@ -1372,9 +1379,10 @@ const ACT = {
     it.alt.splice(+el.dataset.i, 1); save(); closeSheet(null, true); itemForm(it);
   },
   'inv-filter'(el) { invFilter = el.dataset.cat; render(); },
+  'inv-depot'(el) { invDepot = el.dataset.d; render(); },
   labels() {
     const q = norm(invQ);
-    const list = S.items.filter(i => (invFilter === 'all' || i.cat === invFilter) && (!q || [i.name, i.code, i.serial, i.location].some(v => norm(v).includes(q))));
+    const list = S.items.filter(i => invInDepot(i) && (invFilter === 'all' || i.cat === invFilter) && (!q || [i.name, i.code, i.serial, i.location].some(v => norm(v).includes(q))));
     if (!list.length) return toast('Aucun matériel à étiqueter.');
     if (typeof makeLabels === 'function') makeLabels(list);
   },
