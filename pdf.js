@@ -177,7 +177,7 @@ async function buildReport(s) {
     ['Responsable destinataire', [s.manager, s.managerEmail].filter(Boolean).join(' - ') || '-'],
     ['Matériel suivi', `${D.rows.length} référence(s), ${D.sumOut} pièce(s), ${totalPhotos} photo(s)`]];
   const boxUse = s.prise && s.depose ? 'Prise et dépose au box' : s.prise ? 'Prise au box, matériel conservé ensuite (pas de dépose)' : s.depose ? 'Dépose au box, matériel déjà sorti (pas de prise)' : 'Sans passage au box';
-  if (usesBox(s) || s.vehicle) infos.push(['Dépôt', usesBox(s) ? (s.boxPlace || '-') : '-'], ['Véhicule', s.vehicle || '-']);
+  if (usesBox(s) || s.vehicle || s.depot) infos.push(['Stock et dépôt', [s.depot ? 'Stock ' + s.depot : '', usesBox(s) ? s.boxPlace : ''].filter(Boolean).join(' - ') || '-'], ['Véhicule', s.vehicle || '-']);
   infos.push(['Passage au box', boxUse]);
   infos.forEach((it, i) => {
     const x = M + (i % 2) * (CW / 2), yy = y + Math.floor(i / 2) * 11;

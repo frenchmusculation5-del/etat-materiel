@@ -1,5 +1,5 @@
 {
-  "_aide": "Catalogue du matériel, rempli depuis Claude Code. L'application le récupère quand elle est en ligne (onglet Matériel > Synchro). Un appareil = une entrée avec son propre code (celui du QR code, ou à défaut le numéro de la maquette / du matériel). cat : pc, automate, maquette, ihm, reseau, cable, autre. photo : chemin d'une image de référence dans le dossier photos/.",
+  "_aide": "Catalogue du matériel, rempli depuis Claude Code. L'application le récupère quand elle est en ligne (onglet Matériel > Synchro). Un appareil = une entrée avec son propre code (celui du QR code, ou à défaut le numéro de la maquette / du matériel). cat : pc, automate, maquette, ihm, reseau, cable, autre. photo : chemin d'une image de référence dans le dossier photos/. Champ « depot » : le stock auquel appartient le matériel (Ouest, Centre).",
   "items": [
     {
       "code": "AUT-S7-1200",
@@ -8,7 +8,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0)."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M340",
@@ -17,7 +18,8 @@
       "qty": 1,
       "serial": "10007",
       "location": "",
-      "notes": "Bac gris. 1 x CPU P3420102 (CANopen). Numéro d'inventaire 10007."
+      "notes": "Bac gris. 1 x CPU P3420102 (CANopen). Numéro d'inventaire 10007.",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M340-P2",
@@ -26,7 +28,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen)."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M340-P3",
@@ -35,7 +38,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen)."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M340-P4",
@@ -44,7 +48,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen)."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-S7-1200-P2",
@@ -53,7 +58,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. 1 x CPU 1214C (V3.0)."
+      "notes": "Bac gris. 1 x CPU 1214C (V3.0).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-S7-1200-P3",
@@ -62,7 +68,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0)."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-S7-1200-P4",
@@ -71,7 +78,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0)."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0).",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M221-P1",
@@ -80,7 +88,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "CPU et accessoires à préciser."
+      "notes": "CPU et accessoires à préciser.",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M221-P2",
@@ -89,7 +98,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "CPU et accessoires à préciser."
+      "notes": "CPU et accessoires à préciser.",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M221-P3",
@@ -98,7 +108,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "CPU et accessoires à préciser."
+      "notes": "CPU et accessoires à préciser.",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M221-P4",
@@ -107,7 +118,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "CPU et accessoires à préciser."
+      "notes": "CPU et accessoires à préciser.",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M221-P5",
@@ -116,7 +128,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "CPU et accessoires à préciser."
+      "notes": "CPU et accessoires à préciser.",
+      "depot": "Ouest"
     },
     {
       "code": "AUT-M221-P6",
@@ -125,7 +138,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "CPU et accessoires à préciser."
+      "notes": "CPU et accessoires à préciser.",
+      "depot": "Ouest"
     },
     {
       "code": "PLATEAU-14",

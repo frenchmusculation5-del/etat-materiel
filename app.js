@@ -61,7 +61,10 @@ const RANGEMENT = [
 ];
 const PHOTO_MAX = 1100; // plus grand côté des photos, en pixels
 const DEFAULT_SETTINGS = { org: '', trainer: '', manager: '', managerEmail: '', photoDebut: true, photoFin: true, photoPrise: false, photoDepose: false, photoVehicule: true, defPrise: true, defDepose: true,
-  boxPlace: '', vehicle: '', seq: 1, catalogueStamp: '' };
+  boxPlace: '', vehicle: '', depots: 'Ouest, Centre', seq: 1, catalogueStamp: '' };
+/* Les stocks (dépôts) entre lesquels le matériel est réparti. La liste se règle dans Réglages. */
+const depotList = () => [...new Set(String(S.settings.depots || '').split(',').map(x => x.trim()).filter(Boolean))];
+const depotSelect = (name, value, emptyLabel) => `<select id="f-${name}" name="${name}"><option value="">${emptyLabel}</option>${[...new Set([...depotList(), value].filter(Boolean))].map(d => `<option value="${esc(d)}" ${d === value ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>`;
 
 const ICON = {
   scan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>',
@@ -594,6 +597,7 @@ function viewSession(s) {
       <dl class="info">
         <dt>Lieu</dt><dd>${esc(placeOf(s)) || '—'}</dd>
         <dt>Dates</dt><dd>${esc(periodOf(s)) || '—'}</dd>
+        ${s.depot ? `<dt>Stock</dt><dd>${esc(s.depot)}</dd>` : ''}
         ${usesBox(s) ? `<dt>Dépôt</dt><dd>${esc(s.boxPlace) || '—'}</dd>` : ''}
         ${usesBox(s) || s.vehicle ? `<dt>Véhicule</dt><dd>${esc(s.vehicle) || '—'}</dd>` : ''}
         <dt>Box</dt><dd>${s.prise && s.depose ? 'Prise et dépose' : s.prise ? 'Prise seule, matériel conservé ensuite' : s.depose ? 'Dépose seule, matériel déjà sorti' : 'Sans passage au box'}</dd>
@@ -717,7 +721,7 @@ function invListHTML() {
     return `<div class="stack tight"><div class="group-title">${CATS[cat].label} (${sub.length})</div><div class="list">${sub.map(i =>
       `<button class="item" data-act="item-edit" data-id="${i.id}">
         ${refPhoto(i.photo, 'thumb')}
-        <span class="item-main"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([i.code, i.serial ? 'N° ' + i.serial : '', i.location, where(i)].filter(Boolean).join(' · '))}</span></span>
+        <span class="item-main"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([i.code, i.serial ? 'N° ' + i.serial : '', i.depot ? 'Stock ' + i.depot : '', i.location, where(i)].filter(Boolean).join(' · '))}</span></span>
         <span class="qty-badge">${i.qty}</span>
       </button>`).join('')}</div></div>`;
   }).join('');
@@ -762,7 +766,8 @@ function viewSettings() {
     </div>
     <div class="card stack">
       <h3>Dépôt et véhicule</h3>
-      ${setField('Dépôt (box) proposé par défaut', 'boxPlace', 'text', 'Ex. nom du box, ville')}
+      ${setField('Vos stocks, séparés par une virgule', 'depots', 'text', 'Ex. Ouest, Centre')}
+      ${setField('Adresse du dépôt (box) proposée par défaut', 'boxPlace', 'text', 'Ex. nom du box, ville')}
       ${setField('Véhicule proposé par défaut', 'vehicle', 'text', 'Ex. Citan AB-123-CD')}
     </div>
     <div class="card stack">
@@ -838,7 +843,7 @@ function render() {
 /* ================= Formulaires ================= */
 function sessionForm(s) {
   const st = S.settings;
-  const v = s || { title: '', place: '', room: '', dateStart: today(), dateEnd: today(), trainer: st.trainer, manager: st.manager, managerEmail: st.managerEmail, notes: '', prise: st.defPrise, depose: st.defDepose, boxPlace: st.boxPlace, vehicle: st.vehicle };
+  const v = s || { title: '', place: '', room: '', dateStart: today(), dateEnd: today(), trainer: st.trainer, manager: st.manager, managerEmail: st.managerEmail, notes: '', prise: st.defPrise, depose: st.defDepose, boxPlace: st.boxPlace, vehicle: st.vehicle, depot: st.lastDepot || '' };
   const boxCheck = (ph, title, hint) => {
     const fixed = !!s && !canToggle(s, ph);
     return `<label class="check"><input id="f-${ph}" type="checkbox" name="${ph}" ${v[ph] ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span><strong>${title}</strong><br><span class="muted small">${fixed ? 'Non modifiable : cette étape a déjà commencé.' : hint}</span></span></label>`;
@@ -852,7 +857,8 @@ function sessionForm(s) {
     <div class="subcard stack">
       ${boxCheck('prise', 'Prise au box au départ', 'Pointage de ce qui sort du box et photo du rangement dans la caisse du véhicule. Décochez si vous avez déjà le matériel.')}
       ${boxCheck('depose', 'Dépose au box au retour', 'Photo de la caisse au retour et pointage de ce qui rentre au box. Décochez si vous gardez le matériel pour la semaine suivante.')}
-      ${field('Dépôt (box)', 'boxPlace', v.boxPlace || st.boxPlace, { placeholder: 'Ex. nom du box, ville' })}
+      <label class="field"><span>Stock d'où part le matériel</span>${depotSelect('depot', v.depot || '', 'Tous les stocks')}</label>
+      ${field('Adresse du dépôt (box)', 'boxPlace', v.boxPlace || st.boxPlace, { placeholder: 'Ex. nom du box, ville' })}
       <label class="field"><span>Véhicule</span><input id="f-vehicle" name="vehicle" list="f-veh-list" value="${esc(v.vehicle || '')}" placeholder="Ex. Citan AB-123-CD" autocomplete="off"></label>
       <datalist id="f-veh-list">${vehicles().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
     </div>
@@ -872,6 +878,7 @@ function itemForm(it, preset = {}) {
     ${it ? refPhoto(it.photo) : ''}
     ${field('Désignation', 'name', v.name, { required: true, placeholder: 'Ex. PC portable TIA Portal' })}
     <label class="field"><span>Catégorie</span><select id="f-cat" name="cat">${Object.entries(CATS).map(([k, c]) => `<option value="${k}" ${v.cat === k ? 'selected' : ''}>${c.label}</option>`).join('')}</select></label>
+    <label class="field"><span>Stock (dépôt) auquel il appartient</span>${depotSelect('depot', v.depot || '', 'Non classé')}</label>
     <div class="two">${field('Quantité', 'qty', v.qty, { type: 'number', inputmode: 'numeric', min: 1 })}${field('N° de série', 'serial', v.serial)}</div>
     ${it ? '' : `<label class="check"><input id="f-split" type="checkbox" name="split" checked><span>Un QR code par appareil : si la quantité dépasse 1, créer une fiche numérotée pour chacun (01, 02, 03…)</span></label>`}
     <div class="stack tight">
@@ -894,13 +901,14 @@ function itemForm(it, preset = {}) {
 const FORMS = {
   session(fd, form) {
     const data = {};
-    for (const k of ['title', 'place', 'room', 'dateStart', 'dateEnd', 'trainer', 'manager', 'managerEmail', 'notes', 'boxPlace', 'vehicle']) data[k] = String(fd.get(k) || '').trim();
+    for (const k of ['title', 'place', 'room', 'dateStart', 'dateEnd', 'trainer', 'manager', 'managerEmail', 'notes', 'boxPlace', 'vehicle', 'depot']) data[k] = String(fd.get(k) || '').trim();
     if (data.dateEnd && data.dateStart && data.dateEnd < data.dateStart) data.dateEnd = data.dateStart;
     let s = S.sessions.find(x => x.id === form.dataset.id);
     // Une étape déjà commencée ne peut plus être retirée ni ajoutée (case grisée, donc absente du formulaire).
     for (const ph of ['prise', 'depose']) data[ph] = s && !canToggle(s, ph) ? !!s[ph] : !!fd.get(ph);
     if (data.boxPlace && !S.settings.boxPlace) S.settings.boxPlace = data.boxPlace;
     if (data.vehicle && !S.settings.vehicle) S.settings.vehicle = data.vehicle;
+    if (data.depot) S.settings.lastDepot = data.depot;
     if (!s) { S.settings.defPrise = data.prise; S.settings.defDepose = data.depose; } // proposé d'office la prochaine fois
     if (s) Object.assign(s, data);
     else { s = fixSession(Object.assign({ id: uid(), createdAt: Date.now(), lines: [], phases: {} }, data)); S.sessions.push(s); }
@@ -912,7 +920,7 @@ const FORMS = {
     if (!name) return toast('Indiquez la désignation.');
     const qty = Math.max(1, parseInt(fd.get('qty'), 10) || 1);
     const code = String(fd.get('code') || '').trim();
-    const data = { name, cat: fd.get('cat'), serial: String(fd.get('serial') || '').trim(), location: String(fd.get('location') || '').trim(), notes: String(fd.get('notes') || '').trim() };
+    const data = { name, cat: fd.get('cat'), depot: String(fd.get('depot') || '').trim(), serial: String(fd.get('serial') || '').trim(), location: String(fd.get('location') || '').trim(), notes: String(fd.get('notes') || '').trim() };
     const it = S.items.find(x => x.id === form.dataset.id);
     const clash = code ? findByCode(code) : null;
     if (it) {
@@ -934,17 +942,18 @@ const FORMS = {
 /* ================= Sélection du matériel d'une formation ================= */
 function openPicker(s) {
   const draft = new Map(s.lines.map(l => [l.itemId, l.qty]));
-  let q = '';
+  let q = '', onlyDepot = !!s.depot;
   const sh = openSheet(`<div class="pad stack">
     <h2>Matériel sorti</h2>
     <p class="muted small">Touchez un matériel pour l'ajouter, puis réglez la quantité emportée.</p>
     <div class="row"><input class="input grow" id="pick-q" type="search" placeholder="Rechercher"><button class="btn" data-p="scan">${ICON.scan} Scanner</button></div>
+    ${s.depot ? `<label class="check"><input type="checkbox" id="pick-depot" checked><span>Seulement le stock « ${esc(s.depot)} »</span></label>` : ''}
     <div class="stack tight" id="pick-list"></div>
     <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn primary" data-p="save"></button></div>
   </div>`);
   const draw = () => {
     const nq = norm(q);
-    const items = S.items.filter(i => !nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq)))
+    const items = S.items.filter(i => (!onlyDepot || (i.depot || '') === s.depot || draft.has(i.id)) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
       .sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
     $('#pick-list', sh).innerHTML = S.items.length ? (items.map(i => {
       const on = draft.has(i.id);
@@ -957,6 +966,7 @@ function openPicker(s) {
     $('[data-p="save"]', sh).textContent = `Enregistrer (${draft.size})`;
   };
   $('#pick-q', sh).addEventListener('input', e => { q = e.target.value; draw(); });
+  sh.addEventListener('change', e => { if (e.target.id === 'pick-depot') { onlyDepot = e.target.checked; draw(); } });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('[data-p]'); if (!b) return;
     const id = b.dataset.id, it = S.items.find(i => i.id === id);
@@ -1178,6 +1188,7 @@ async function syncCatalogue(manual) {
     for (const r of list) {
       if (!r || !r.name) continue;
       const f = { name: String(r.name).trim(), cat: CATS[r.cat] ? r.cat : 'autre', serial: String(r.serial || '').trim(), qty: Math.max(1, parseInt(r.qty, 10) || 1), location: String(r.location || '').trim(), notes: String(r.notes || '').trim(), photo: safePhoto(r.photo) };
+      if (r.depot) f.depot = String(r.depot).trim();
       if (f.photo) fetch(f.photo).catch(() => {}); // met la photo en réserve pour le hors ligne
       const ex = r.code ? findByCode(r.code) : S.items.find(i => i.name === f.name && (i.serial || '') === f.serial);
       if (ex) {

@@ -110,7 +110,9 @@ const trPhotoIds = t => [...(t.shots || []), ...t.lines.flatMap(l => l.photos ||
 const trLine = (it, qty) => Object.assign(makeLine(it, qty), { state: null, defects: [], note: '', photos: [] });
 
 /* ================= Écran Stock ================= */
-let stockTab = 'moi', stockQ = '';
+let stockTab = 'moi', stockQ = '', stockDepot = 'all';
+/* Limite une liste au stock choisi en haut de l'écran ('all' = tous, '' = non classé). */
+const inDepot = x => stockDepot === 'all' || (x.item.depot || '') === stockDepot;
 function stockRow(x, q, extra) {
   const it = x.item, st = x.last ? STATES[x.last.state] : null;
   return `<button class="item" data-act="stock-item" data-id="${it.id}">
@@ -127,7 +129,7 @@ function stockListHTML(all) {
   }).join('');
   const empty = t => `<div class="card empty-s"><p class="muted">${t}</p></div>`;
   if (stockTab === 'moi') { const rows = all.filter(x => x.moi > 0 && hit(x)); return rows.length ? byCat(rows, x => x.moi) : empty('Vous n\'avez aucun matériel avec vous pour le moment. Il arrive ici dès qu\'une prise au box ou un début de formation est validé.'); }
-  if (stockTab === 'box') { const rows = all.filter(x => x.box > 0 && hit(x)); return rows.length ? byCat(rows, x => x.box) : empty('Rien au box.'); }
+  if (stockTab === 'box') { const rows = all.filter(x => x.box > 0 && hit(x)); return rows.length ? byCat(rows, x => x.box) : empty('Rien au dépôt pour ce stock.'); }
   if (stockTab === 'manquant') { const rows = all.filter(x => x.manquant > 0 && hit(x)); return rows.length ? byCat(rows, x => x.manquant) : empty('Aucun matériel manquant.'); }
   const people = new Map();
   for (const x of all) if (hit(x)) for (const [who, n] of x.lent) { if (!people.has(who)) people.set(who, []); people.get(who).push({ x, n }); }
@@ -135,7 +137,10 @@ function stockListHTML(all) {
   return [...people.entries()].map(([who, rows]) => `<div class="stack tight"><div class="group-title">Chez ${esc(who)} (${rows.reduce((t, r) => t + r.n, 0)})</div><div class="list">${rows.map(r => stockRow(r.x, r.n)).join('')}</div></div>`).join('');
 }
 function viewStock() {
-  const all = [...stockState().values()], sum = f => all.reduce((t, x) => t + f(x), 0);
+  const every = [...stockState().values()], depots = depotList(), loose = every.some(x => !x.item.depot);
+  if (stockDepot !== 'all' && stockDepot !== '' && !depots.includes(stockDepot)) stockDepot = 'all';
+  const all = every.filter(inDepot), sum = f => all.reduce((t, x) => t + f(x), 0);
+  const chip = (k, label) => `<button data-act="stock-depot" data-d="${esc(k)}" class="${stockDepot === k ? 'on' : ''}">${esc(label)} (${every.filter(x => k === 'all' || (x.item.depot || '') === k).reduce((t, x) => t + x.item.qty, 0)})</button>`;
   const n = { moi: sum(x => x.moi), lent: sum(x => x.lentTotal), box: sum(x => x.box), manquant: sum(x => x.manquant) };
   if (stockTab === 'manquant' && !n.manquant) stockTab = 'moi';
   const drafts = S.transfers.filter(t => t.status !== 'done');
@@ -146,7 +151,8 @@ function viewStock() {
       <a class="btn primary block" href="#/materiel">Ouvrir le matériel</a></div>`;
   }
   return `<div class="stack">
-    <div class="tiles">${tile('moi', 'Avec moi', 'brand')}${tile('lent', 'Transmis', 'info')}${tile('box', 'Au box', 'soft')}${n.manquant ? tile('manquant', 'Manquant', 'bad') : ''}</div>
+    ${depots.length ? `<div class="filters">${chip('all', 'Tous les stocks')}${depots.map(d => chip(d, 'Stock ' + d)).join('')}${loose ? chip('', 'Non classé') : ''}</div>` : ''}
+    <div class="tiles">${tile('moi', 'Avec moi', 'brand')}${tile('lent', 'Transmis', 'info')}${tile('box', 'Au dépôt', 'soft')}${n.manquant ? tile('manquant', 'Manquant', 'bad') : ''}</div>
     <div class="actions">
       <button class="btn primary" data-act="tr-new" data-dir="out">${ICON.give} Transmettre</button>
       <button class="btn" data-act="tr-new" data-dir="in">${ICON.take} Recevoir</button>
@@ -179,7 +185,7 @@ function openStockItem(id) {
         <div class="where"><span>Avec moi</span>${step('moi', moi)}</div>
         ${[...x.lent.entries()].map(([who, q]) => `<div class="where"><span>Chez ${esc(who)}</span><strong class="num">${q}</strong></div>`).join('')}
         <div class="where"><span>Manquant</span>${step('mq', manquant)}</div>
-        <div class="where"><span>Au box</span><strong class="num">${box}</strong></div>
+        <div class="where"><span>Au dépôt${it.depot ? ' (stock ' + esc(it.depot) + ')' : ''}</span><strong class="num">${box}</strong></div>
         <p class="muted small">Le stock suit ce que vous validez. Corrigez ici seulement si la réalité est différente.</p>
       </div>
       ${x.log.length ? `<div class="stack tight"><span class="label">Historique</span><ul class="hist">${x.log.slice(-6).reverse().map(l => `<li><span class="muted num">${fmtDT(l.at)}</span><br>${esc(l.text)}</li>`).join('')}</ul></div>` : ''}
@@ -210,7 +216,7 @@ function stockMessage(o) {
   const mine = all.filter(x => x.moi > 0), miss = all.filter(x => x.manquant > 0), atBox = all.filter(x => x.box > 0);
   const lentRows = all.filter(x => x.lentTotal > 0);
   const pcs = (rows, f) => rows.reduce((t, x) => t + f(x), 0);
-  const ref = it => `${it.name}${it.code ? ' (' + it.code + (it.serial && it.serial !== it.code ? ', n° ' + it.serial : '') + ')' : ''}`;
+  const ref = it => `${it.name}${it.depot ? ' [stock ' + it.depot + ']' : ''}${it.code ? ' (' + it.code + (it.serial && it.serial !== it.code ? ', n° ' + it.serial : '') + ')' : ''}`;
   const stateText = x => {
     if (!x.last) return 'état non relevé';
     const d = [STATES[x.last.state].label.toLowerCase()];
@@ -255,9 +261,13 @@ function stockMessage(o) {
     } else if (mine.length) L.push('Aucun défaut à signaler sur le matériel que j\'ai avec moi.', '');
   }
   if (o.withBox && atBox.length) {
-    L.push(`AU DÉPÔT : ${pcs(atBox, x => x.box)} pièce(s), ${atBox.length} référence(s)`);
-    byCat(atBox, x => x.box, x => `${x.box} x ${ref(x.item)}`);
-    L.push('');
+    const groups = [...depotList().map(d => [d, atBox.filter(x => x.item.depot === d)]), ['', atBox.filter(x => !depotList().includes(x.item.depot || ''))]];
+    for (const [d, rows] of groups) {
+      if (!rows.length) continue;
+      L.push(`${d ? 'AU DÉPÔT, STOCK ' + d.toUpperCase() : 'AU DÉPÔT, NON CLASSÉ'} : ${pcs(rows, x => x.box)} pièce(s), ${rows.length} référence(s)`);
+      byCat(rows, x => x.box, x => `${x.box} x ${ref(x.item)}`);
+      L.push('');
+    }
   }
   if (L[L.length - 1] !== '') L.push('');
   L.push(o.to === 'resp' ? 'Je reste à votre disposition pour toute précision.' : 'N\'hésite pas si tu as besoin de l\'un de ces matériels.', '');
@@ -535,6 +545,7 @@ function openTrLine(t, startId) {
 /* ================= Actions ================= */
 Object.assign(ACT, {
   'stock-tab'(el) { stockTab = el.dataset.t; render(); },
+  'stock-depot'(el) { stockDepot = el.dataset.d; render(); },
   'stock-item'(el) { openStockItem(el.dataset.id); },
   'stock-msg'() { openStockMessage(); },
   'tr-new'(el) { transferForm(null, el.dataset.dir); },
@@ -586,5 +597,5 @@ Object.assign(ACT, {
   'tr-pdf'() { if (typeof makeTransferPdf === 'function') makeTransferPdf(R.t); }
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'stock-q') { stockQ = e.target.value; const el = $('#stock-list'); if (el) el.innerHTML = stockListHTML([...stockState().values()]); }
+  if (e.target.id === 'stock-q') { stockQ = e.target.value; const el = $('#stock-list'); if (el) el.innerHTML = stockListHTML([...stockState().values()].filter(inDepot)); }
 });
