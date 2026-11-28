@@ -359,7 +359,8 @@
       "serial": "OR 24020001",
       "location": "",
       "notes": "Saint-Malo Hydraulique (réseau RFH), 06/2026. 550 kg, moteur 2,2 kW. Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/OR-24020001.jpg"
+      "photo": "photos/OR-24020001.jpg",
+      "depot": "Centre"
     },
     {
       "code": "HYD-BANC-FORMATION",
@@ -369,7 +370,8 @@
       "serial": "",
       "location": "",
       "notes": "À confirmer : connu seulement par ses photos, c'est peut-être le banc PERFO. Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/HYD-BANC-FORMATION.jpg"
+      "photo": "photos/HYD-BANC-FORMATION.jpg",
+      "depot": "Centre"
     },
     {
       "code": "MEC-PROFILE-AMSM",
@@ -379,7 +381,8 @@
       "serial": "",
       "location": "",
       "notes": "Châssis profilé alu 40x40, moteur triphasé ABB, poulies SPZ. Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/MEC-PROFILE-AMSM.jpg"
+      "photo": "photos/MEC-PROFILE-AMSM.jpg",
+      "depot": "Centre"
     },
     {
       "code": "MEC-PALIER-SKF",
@@ -389,7 +392,8 @@
       "serial": "",
       "location": "",
       "notes": "Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/MEC-PALIER-SKF.jpg"
+      "photo": "photos/MEC-PALIER-SKF.jpg",
+      "depot": "Centre"
     },
     {
       "code": "MEC-LIGNAGE",
@@ -399,7 +403,8 @@
       "serial": "",
       "location": "",
       "notes": "Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/MEC-LIGNAGE.jpg"
+      "photo": "photos/MEC-LIGNAGE.jpg",
+      "depot": "Centre"
     },
     {
       "code": "MEC-DIFFERENTIEL",
@@ -409,7 +414,8 @@
       "serial": "",
       "location": "",
       "notes": "Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/MEC-DIFFERENTIEL.jpg"
+      "photo": "photos/MEC-DIFFERENTIEL.jpg",
+      "depot": "Centre"
     },
     {
       "code": "MEC-POMPES",
@@ -419,7 +425,8 @@
       "serial": "",
       "location": "",
       "notes": "Regroupe plusieurs éléments : à détailler en fiches séparées si besoin. Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/MEC-POMPES.jpg"
+      "photo": "photos/MEC-POMPES.jpg",
+      "depot": "Centre"
     },
     {
       "code": "E-126621",
@@ -428,7 +435,8 @@
       "qty": 1,
       "serial": "E-126621",
       "location": "",
-      "notes": "Baie R-30iB Mate, caméra iRVision. Fiche reprise d'Atelier Schémas."
+      "notes": "Baie R-30iB Mate, caméra iRVision. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "ERM-PP30",
@@ -437,7 +445,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERM / ERMAFLEX",
-      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "ERM-PF30",
@@ -446,7 +455,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERM / ERMAFLEX",
-      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "ERM-RO10",
@@ -455,7 +465,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERM / ERMAFLEX",
-      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "ERM-PALETTISEUR",
@@ -464,7 +475,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERM / ERMAFLEX",
-      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "ERM-EB30",
@@ -473,7 +485,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERM / ERMAFLEX",
-      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "ERM-RE50",
@@ -482,7 +495,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERM / ERMAFLEX",
-      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas."
+      "notes": "À confirmer : machine de la ligne ERM / ERMAFLEX. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "RSX-SPIDER",
@@ -491,7 +505,8 @@
       "qty": 1,
       "serial": "",
       "location": "Machines de la ligne ERMAFLEX",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Plusieurs exemplaires : quantité à préciser."
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Plusieurs exemplaires : quantité à préciser.",
+      "depot": "Centre"
     },
     {
       "code": "RSX-ETZ410",
@@ -500,7 +515,8 @@
       "qty": 1,
       "serial": "",
       "location": "PP32, PF10, AC50, BA20, BO40, PT10",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Plusieurs exemplaires : quantité à préciser."
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Plusieurs exemplaires : quantité à préciser.",
+      "depot": "Centre"
     },
     {
       "code": "RSX-G120",
@@ -509,7 +525,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. ",
+      "depot": "Centre"
     },
     {
       "code": "RSX-CP243",
@@ -518,7 +535,8 @@
       "qty": 1,
       "serial": "",
       "location": "PF30, AS50",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. ",
+      "depot": "Centre"
     },
     {
       "code": "RSX-NL50",
@@ -527,7 +545,8 @@
       "qty": 1,
       "serial": "",
       "location": "PM80",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. ",
+      "depot": "Centre"
     },
     {
       "code": "RSX-SM1278",
@@ -536,7 +555,8 @@
       "qty": 1,
       "serial": "",
       "location": "Poste IO-Link",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. ",
+      "depot": "Centre"
     },
     {
       "code": "RSX-AC1305",
@@ -545,7 +565,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. ",
+      "depot": "Centre"
     },
     {
       "code": "RSX-ARDUINO",
@@ -554,7 +575,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. "
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. ",
+      "depot": "Centre"
     },
     {
       "code": "RSX-PCVUE",
@@ -563,7 +585,8 @@
       "qty": 1,
       "serial": "",
       "location": "Ligne ERMAFLEX",
-      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Clé de licence PCVue à brancher avant de lancer l'application."
+      "notes": "À confirmer : matériel réseau relevé dans Atelier Schémas. Clé de licence PCVue à brancher avant de lancer l'application.",
+      "depot": "Centre"
     },
     {
       "code": "REG-PRESSION",
@@ -573,7 +596,8 @@
       "serial": "",
       "location": "",
       "notes": "SLC 5/04, convertisseur I/P, vanne, cuve. Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/REG-PRESSION.jpg"
+      "photo": "photos/REG-PRESSION.jpg",
+      "depot": "Centre"
     },
     {
       "code": "REG-TEMPERATURE",
@@ -583,7 +607,8 @@
       "serial": "",
       "location": "",
       "notes": "Cylindre chauffé, régulateur Eurotherm chaud / froid. Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/REG-TEMPERATURE.jpg"
+      "photo": "photos/REG-TEMPERATURE.jpg",
+      "depot": "Centre"
     },
     {
       "code": "ELEC-PLATINE",
@@ -593,7 +618,8 @@
       "serial": "",
       "location": "",
       "notes": "Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/ELEC-PLATINE.jpg"
+      "photo": "photos/ELEC-PLATINE.jpg",
+      "depot": "Centre"
     },
     {
       "code": "HAB-ARMOIRE",
@@ -602,7 +628,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Fiche reprise d'Atelier Schémas."
+      "notes": "Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "USI-S3018",
@@ -611,7 +638,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Courses 300 x 180 x 45 mm. Fiche reprise d'Atelier Schémas."
+      "notes": "Courses 300 x 180 x 45 mm. Fiche reprise d'Atelier Schémas.",
+      "depot": "Centre"
     },
     {
       "code": "USI-FAUX-ROND",
@@ -621,16 +649,48 @@
       "serial": "",
       "location": "",
       "notes": "Fiche reprise d'Atelier Schémas.",
-      "photo": "photos/USI-FAUX-ROND.jpg"
+      "photo": "photos/USI-FAUX-ROND.jpg",
+      "depot": "Centre"
     },
     {
       "code": "IOL-MALLETTE",
-      "name": "Mallette IO-Link (maître ifm AL1324)",
-      "cat": "autre",
+      "name": "Maquette IO-Link EtherNet/IP (Schneider) - n° 1",
+      "cat": "maquette",
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Maître AL1324 DataLine IP67, 4 ports, EtherNet/IP. Fiche reprise d'Atelier Schémas."
+      "notes": "Pour automates Schneider. Maître ifm AL1324 DataLine IP67, 4 ports, EtherNet/IP.",
+      "depot": "Ouest"
+    },
+    {
+      "code": "IOL-EIP-2",
+      "name": "Maquette IO-Link EtherNet/IP (Schneider) - n° 2",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Pour automates Schneider. Maître IO-Link EtherNet/IP (référence à confirmer, AL1324 sur la n° 1)."
+    },
+    {
+      "code": "IOL-PN-1",
+      "name": "Maquette IO-Link PROFINET (PN) - n° 1",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Maître IO-Link PROFINET (référence à confirmer)."
+    },
+    {
+      "code": "IOL-PN-2",
+      "name": "Maquette IO-Link PROFINET (PN) - n° 2",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Maître IO-Link PROFINET (référence à confirmer)."
     },
     {
       "code": "IOL-AL1304",
@@ -639,7 +699,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
+      "depot": "Ouest"
     },
     {
       "code": "IOL-KG6000",
@@ -648,7 +709,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
+      "depot": "Ouest"
     },
     {
       "code": "IOL-DV2121",
@@ -657,7 +719,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
+      "depot": "Ouest"
     },
     {
       "code": "IOL-O5D100",
@@ -666,7 +729,8 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas."
+      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
+      "depot": "Ouest"
     }
   ]
 }
