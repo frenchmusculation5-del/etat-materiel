@@ -385,3 +385,4 @@ button.tile.on { border-color: var(--brand); background: var(--brand-soft); }
 .tl.depose .tl-ico, .tl.fin .tl-ico { background: var(--ok-soft); color: var(--ok); }
 .tl.adj .tl-ico { background: var(--surface2); color: var(--muted); }
 #tabs a { font-size: .7rem; padding-left: 2px; padding-right: 2px; }
+.code-line { overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; }

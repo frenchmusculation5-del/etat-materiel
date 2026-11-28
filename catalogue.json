@@ -3,21 +3,129 @@
   "items": [
     {
       "code": "AUT-S7-1200",
-      "name": "Automate Siemens S7-1200 CPU 1214C AC/DC/Rly",
+      "name": "API Siemens S7-1200 - Poste 1",
       "cat": "automate",
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Réf. 6ES7 214-1BG40-0XB0. PROFINET X1. Fiche reprise d'Atelier Schémas."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0)."
     },
     {
       "code": "AUT-M340",
-      "name": "Automate Schneider Modicon M340 (rack du poste)",
+      "name": "API Schneider M340 - Poste 1",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "10007",
+      "location": "",
+      "notes": "Bac gris. 1 x CPU P3420102 (CANopen). Numéro d'inventaire 10007."
+    },
+    {
+      "code": "AUT-M340-P2",
+      "name": "API Schneider M340 - Poste 2",
       "cat": "automate",
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Rack BMX XBP 0600, alim BMX CPS 2000, CPU BMX P34 1000, BMX NOE 0110, BMX DDI 1602, BMX DRA 1605. Fiche reprise d'Atelier Schémas."
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen)."
+    },
+    {
+      "code": "AUT-M340-P3",
+      "name": "API Schneider M340 - Poste 3",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen)."
+    },
+    {
+      "code": "AUT-M340-P4",
+      "name": "API Schneider M340 - Poste 4",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen)."
+    },
+    {
+      "code": "AUT-S7-1200-P2",
+      "name": "API Siemens S7-1200 - Poste 2",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Bac gris. 1 x CPU 1214C (V3.0)."
+    },
+    {
+      "code": "AUT-S7-1200-P3",
+      "name": "API Siemens S7-1200 - Poste 3",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0)."
+    },
+    {
+      "code": "AUT-S7-1200-P4",
+      "name": "API Siemens S7-1200 - Poste 4",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0)."
+    },
+    {
+      "code": "AUT-M221-P1",
+      "name": "API Schneider M221 - Poste 1",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "CPU et accessoires à préciser."
+    },
+    {
+      "code": "AUT-M221-P2",
+      "name": "API Schneider M221 - Poste 2",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "CPU et accessoires à préciser."
+    },
+    {
+      "code": "AUT-M221-P3",
+      "name": "API Schneider M221 - Poste 3",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "CPU et accessoires à préciser."
+    },
+    {
+      "code": "AUT-M221-P4",
+      "name": "API Schneider M221 - Poste 4",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "CPU et accessoires à préciser."
+    },
+    {
+      "code": "AUT-M221-P5",
+      "name": "API Schneider M221 - Poste 5",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "CPU et accessoires à préciser."
+    },
+    {
+      "code": "AUT-M221-P6",
+      "name": "API Schneider M221 - Poste 6",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "notes": "CPU et accessoires à préciser."
     },
     {
       "code": "PLATEAU-14",

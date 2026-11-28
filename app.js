@@ -182,7 +182,37 @@ function proofIssues(s, ph) {
 }
 const vehicles = () => [...new Set([S.settings.vehicle, ...S.sessions.map(x => x.vehicle)].map(v => String(v || '').trim()).filter(Boolean))];
 /* Un matériel se retrouve par le code de son étiquette, ou à défaut par son numéro de série / de maquette. */
-const findByCode = code => { const c = norm(code); return c ? (S.items.find(i => norm(i.code) === c) || S.items.find(i => norm(i.serial) === c)) : null; };
+const findByCode = code => { const c = norm(code); return c ? (S.items.find(i => norm(i.code) === c) || S.items.find(i => norm(i.serial) === c) || S.items.find(i => (i.alt || []).some(a => norm(a) === c))) : null; };
+/* Étiquette déjà collée par la société (QR ou code-barres) : on la retient comme code secondaire de la fiche. */
+function linkCode(it, code) {
+  const c = String(code).trim(); it.alt = it.alt || [];
+  if (c && !it.alt.some(a => norm(a) === norm(c))) it.alt.push(c);
+  save();
+}
+/* Fait choisir le matériel auquel rattacher une étiquette inconnue. Renvoie la fiche, 'new' ou null. */
+function pickItemFor(code, items, intro, allowNew) {
+  return new Promise(resolve => {
+    let done = false, q = '';
+    const sh = openSheet(`<div class="pad stack"><h2>Étiquette pas encore connue</h2>
+      <p class="muted small">${intro}</p><p class="small code-line">${esc(code)}</p>
+      <input class="input" id="lk-q" type="search" placeholder="Rechercher un matériel">
+      <div class="stack tight" id="lk-list"></div>
+      <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button>${allowNew ? '<button class="btn" data-l="new">Créer une nouvelle fiche</button>' : ''}</div></div>`,
+      { onClose: () => { if (!done) resolve(null); } });
+    const draw = () => {
+      const nq = norm(q), rows = items.filter(i => !nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq)))
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })).slice(0, 80);
+      $('#lk-list', sh).innerHTML = rows.map(i => `<div class="pick"><button class="pick-main" data-l="${i.id}"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([CATS[i.cat] ? CATS[i.cat].label : '', i.code, i.serial ? 'N° ' + i.serial : ''].filter(Boolean).join(' · '))}</span></button></div>`).join('') || '<p class="muted">Aucun résultat.</p>';
+    };
+    $('#lk-q', sh).addEventListener('input', e => { q = e.target.value; draw(); });
+    sh.addEventListener('click', e => {
+      const b = e.target.closest('[data-l]'); if (!b) return;
+      done = true; closeSheet(sh, true);
+      resolve(b.dataset.l === 'new' ? 'new' : items.find(i => i.id === b.dataset.l) || null);
+    });
+    draw();
+  });
+}
 const makeLine = (it, qty) => ({ itemId: it.id, qty, name: it.name, cat: it.cat, serial: it.serial, code: it.code });
 function nextCode() {
   let c;
@@ -848,6 +878,8 @@ function itemForm(it, preset = {}) {
       ${field('Code de l\'étiquette (QR ou code-barres)', 'code', v.code, { placeholder: 'Vide = n° de série, sinon code automatique' })}
       <button type="button" class="btn" data-act="item-scan-code">${ICON.scan} Scanner un code existant</button>
     </div>
+    ${it && it.alt && it.alt.length ? `<div class="stack tight"><span class="label">Étiquettes de la société associées</span>
+      ${it.alt.map((a, i) => `<div class="where"><span class="small code-line">${esc(a)}</span><button type="button" class="btn small" data-act="alt-del" data-id="${it.id}" data-i="${i}">Dissocier</button></div>`).join('')}</div>` : ''}
     ${field('Lieu de rangement', 'location', v.location, { placeholder: 'Ex. Armoire B, étagère 2' })}
     ${field('Remarques', 'notes', v.notes, { type: 'textarea' })}
     ${qr ? `<div class="stack tight"><span class="label">QR code de cet appareil</span><div class="qr-box">${qr}</div><p class="muted small" style="text-align:center">${esc(it.code)}</p>
@@ -1096,7 +1128,13 @@ function openCheck(s, ph, startId) {
       case 'scan': {
         const code = await openScanner('Scannez l\'étiquette de ce matériel');
         if (!code) return;
-        if (norm(code) !== norm(info.code) && norm(code) !== norm(info.serial)) { const o = findByCode(code); return toast(o ? `Ce code est celui de « ${o.name} », pas de ce matériel.` : `Ce code (${code}) ne correspond pas à ce matériel.`); }
+        const o = findByCode(code);
+        if (!(norm(code) === norm(info.code) || norm(code) === norm(info.serial) || (o && o.id === itemId))) {
+          if (o) return toast(`Ce code est celui de « ${o.name} », pas de ce matériel.`);
+          const item = S.items.find(i => i.id === itemId);
+          if (!item || !(await confirmBox(`Cette étiquette n'est pas encore connue. L'associer à « ${info.name} » ? Elle sera reconnue les prochaines fois.`, 'Associer'))) return;
+          linkCode(item, code);
+        }
         c.scannedAt = Date.now(); break;
       }
       case 'photo': if (!(await takePhoto())) return; break;
@@ -1223,7 +1261,12 @@ const ACT = {
       s.lines.push(makeLine(it, it.qty));
       getCheck(s, ph, it.id, true).scannedAt = Date.now(); save(); render(); openCheck(s, ph, it.id); return;
     }
-    toast(it ? `« ${it.name} » ne fait pas partie du matériel sorti pour cette formation.` : `Code inconnu : ${code}`, 4500);
+    if (it) return toast(`« ${it.name} » ne fait pas partie du matériel sorti pour cette formation.`, 4500);
+    // Étiquette de la société jamais vue : on demande une fois sur quel matériel elle est collée.
+    const known = s.lines.map(l => S.items.find(i => i.id === l.itemId)).filter(Boolean);
+    const pick = await pickItemFor(code, known, 'Touchez le matériel de cette formation sur lequel cette étiquette est collée. Elle sera reconnue toute seule les prochaines fois.');
+    if (!pick) return;
+    linkCode(pick, code); getCheck(s, ph, pick.id, true).scannedAt = Date.now(); save(); render(); openCheck(s, ph, pick.id);
   },
   'phase-filter'(el) { phaseFilter = el.dataset.f; render(); },
   'phase-skip'(el) {
@@ -1308,7 +1351,14 @@ const ACT = {
     const code = await openScanner('Scannez un matériel');
     if (!code) return;
     const it = findByCode(code);
-    if (it) itemForm(it); else { toast('Code inconnu : créez la fiche de ce matériel.'); itemForm(null, { code }); }
+    if (it) return itemForm(it);
+    const pick = await pickItemFor(code, S.items, 'Touchez le matériel sur lequel cette étiquette est collée pour l\'y associer, ou créez une nouvelle fiche.', true);
+    if (pick === 'new') itemForm(null, { code });
+    else if (pick) { linkCode(pick, code); toast(`Étiquette associée à « ${pick.name} ».`); itemForm(pick); }
+  },
+  'alt-del'(el) {
+    const it = S.items.find(i => i.id === el.dataset.id); if (!it || !it.alt) return;
+    it.alt.splice(+el.dataset.i, 1); save(); closeSheet(null, true); itemForm(it);
   },
   'inv-filter'(el) { invFilter = el.dataset.cat; render(); },
   labels() {
