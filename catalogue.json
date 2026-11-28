@@ -252,6 +252,96 @@
       "photo": "photos/PLATEAU3-1.jpg"
     },
     {
+      "code": "PC-STG-AUT-0001",
+      "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0001",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0002",
+      "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0002",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0004",
+      "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0004",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0005",
+      "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0005",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0007",
+      "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0007",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0050",
+      "name": "PC portable ASUS VivoBook - PC-STG-AUT-0050",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Acheté pour les formations automatisme TIA. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0051",
+      "name": "PC portable ASUS VivoBook - PC-STG-AUT-0051",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Acheté pour les formations automatisme TIA. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-AUT-0052",
+      "name": "PC portable ASUS VivoBook - PC-STG-AUT-0052",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Acheté pour les formations automatisme TIA. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-STG-SIMPLE-0050",
+      "name": "PC portable Fujitsu - PC-STG-SIMPLE-0050",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plutôt destiné aux formations hors automatisme. Remis en état (liste du 16/11/2026)."
+    },
+    {
       "code": "PC-10108",
       "name": "PC portable en mallette (n° 10108)",
       "cat": "pc",
@@ -259,7 +349,7 @@
       "serial": "10108",
       "location": "",
       "depot": "Ouest",
-      "notes": "Mallette noire. Nom et modèle à confirmer : étiquette floue sur la photo."
+      "notes": "Mallette noire. Probablement l'un des PC PC-STG de la liste : à rapprocher (étiquette floue sur la photo)."
     },
     {
       "code": "OR 24020001",
