@@ -1457,4 +1457,6 @@ async function init() {
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (/^https?:$/.test(location.protocol)) syncCatalogue(false);
 }
-init();
+/* On démarre seulement quand tous les modules (stock, PDF, analyse) sont chargés :
+   sinon un écran peut s'afficher avant que son module existe. */
+if (document.readyState === 'complete') init(); else document.addEventListener('DOMContentLoaded', init);
