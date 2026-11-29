@@ -20,6 +20,8 @@ function stockState() {
   const ev = [];
   for (const s of S.sessions) for (const ph of phasesOf(s)) { const p = s.phases[ph]; if (p.status === 'done') ev.push({ at: p.doneAt || 0, type: 'phase', s, ph }); }
   for (const s of S.sessions) for (const l of s.lines) if (l.removedAt) ev.push({ at: l.removedAt, type: 'leave', s, l });
+  // Dès qu'un matériel est mis dans la liste d'une formation, il est considéré comme sorti : il est avec moi.
+  for (const s of S.sessions) for (const l of s.lines) ev.push({ at: l.at || l.addedAt || s.createdAt || 0, type: 'pick', s, l });
   for (const t of S.transfers) if (t.status === 'done') ev.push({ at: t.doneAt || 0, type: 'transfer', t });
   for (const m of S.moves) ev.push({ at: m.at || 0, type: 'adjust', m });
   ev.sort((a, b) => a.at - b.at);
@@ -31,8 +33,8 @@ function stockState() {
       for (const l of s.lines) {
         const c = s.phases[ph].checks[l.itemId], x = st.get(l.itemId); if (!c || !x) continue;
         const q = c.qty == null ? 0 : c.qty, k = s.id + ':' + l.itemId, prev = seen.get(k);
-        if (ph === 'prise') x.moi += q;                       // sorti du box : il est avec moi
-        else if (prev == null) x.moi = Math.max(x.moi, q);    // pas de prise : je l'avais déjà
+        if (prev == null) x.moi = Math.max(x.moi, q);
+        else if (ph === phasesOf(s)[0]) x.moi = Math.max(0, x.moi + (q - prev)); // première étape : on ajuste à ce qui a vraiment été pris
         else if (q < prev) { x.moi = Math.max(0, x.moi - (prev - q)); x.manquant += prev - q; } // il en manque
         else if (q > prev) { x.manquant -= Math.min(x.manquant, q - prev); x.moi += q - prev; } // retrouvé
         seen.set(k, q);
@@ -40,6 +42,10 @@ function stockState() {
         if (c.state) x.last = { state: c.state, defects: c.defects || [], note: c.note || '', at: e.at, where: `${PHASES[ph].label} · ${s.title}` };
         x.log.push({ at: e.at, text: `${PHASES[ph].label} (${s.title}) : ${q}${c.state ? ', ' + STATES[c.state].label.toLowerCase() : ''}` });
       }
+    } else if (e.type === 'pick') {
+      const x = st.get(e.l.itemId); if (!x) continue;
+      x.moi = Math.max(x.moi, e.l.qty); seen.set(e.s.id + ':' + e.l.itemId, e.l.qty);
+      x.log.push({ at: e.at, text: `Sorti pour la formation « ${e.s.title} » : ${e.l.qty}` });
     } else if (e.type === 'leave') {
       // Matériel retiré d'une formation en cours : rendu au dépôt, ou gardé avec moi pour autre chose.
       const x = st.get(e.l.itemId), k = e.s.id + ':' + e.l.itemId, v = seen.get(k) || 0; if (!x) continue;

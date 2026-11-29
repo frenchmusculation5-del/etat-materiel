@@ -16,14 +16,17 @@ function pdfText(v) {
 const slug = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'formation';
 
 /* Rassemble tout ce que le rapport affiche : lignes, écarts, anomalies, répartitions par étape et par catégorie. */
-function reportData(s) {
-  const phs = phasesOf(s), first = phs[0], last = phs[phs.length - 1];
+function reportData(s, scope) {
+  // Rapport de début : on s'arrête à l'état des lieux de début. Sinon, toutes les étapes de la formation.
+  const every = phasesOf(s), phs = scope === 'debut' ? every.slice(0, every.indexOf('debut') + 1) : every;
+  const first = phs[0], last = phs[phs.length - 1];
+  const only = phs.length === 1; // une seule étape : on compare ce qui était prévu à ce qui a été constaté
   /* Quantité constatée en dernier avant qu'un matériel quitte la formation. */
   const leftQty = l => { let q = 0; for (const ph of phs) { const p = s.phases[ph], c = p.checks[l.itemId]; if (p.status === 'done' && p.doneAt < l.removedAt && c && c.qty != null) q = c.qty; } return q; };
   const rows = s.lines.map(l => {
     const info = lineInfo(l), it = S.items.find(i => i.id === l.itemId), ck = {}, exp = {};
     for (const ph of phs) { ck[ph] = s.phases[ph].checks[l.itemId] || null; exp[ph] = expectedQty(s, ph, l); }
-    const qOut = ck[first] && ck[first].qty != null ? ck[first].qty : l.qty;
+    const qOut = only ? l.qty : (ck[first] && ck[first].qty != null ? ck[first].qty : l.qty);
     const qIn = ck[last] && ck[last].qty != null ? ck[last].qty : null;
     // Les pièces remises à un collègue en cours de formation ne sont pas un écart : elles sont comptées à part.
     let given = phs.reduce((t, ph) => t + givenInfo(s, ph, l.itemId).n, 0);
@@ -89,16 +92,16 @@ function reportData(s) {
   const added = s.lines.filter(l => l.addedAt).map(l => ({ name: lineInfo(l).name, qty: l.qty, at: l.addedAt })).sort((a, b) => a.at - b.at);
   let verdict, tone;
   if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${PHASES[pending].label} » n'est pas encore validée.`; tone = 'WARN'; }
-  else if (!anomalies.length) { verdict = 'Matériel complet et conforme au retour.'; tone = 'OK'; }
+  else if (!anomalies.length) { verdict = scope === 'debut' ? 'Matériel complet et conforme au début de la formation.' : 'Matériel complet et conforme au retour.'; tone = 'OK'; }
   else { verdict = `${anomalies.length} anomalie(s) à traiter` + (blocking ? `, dont ${blocking} bloquante(s).` : '.'); tone = blocking ? 'BAD' : 'WARN'; }
-  return { phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, blocking, verdict, tone };
+  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, blocking, verdict, tone };
 }
 
-async function buildReport(s) {
+async function buildReport(s, scope) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const W = 210, H = 297, M = 14, CW = W - 2 * M, C = PDFC, T = pdfText;
-  const D = reportData(s), org = S.settings.org || 'Organisme de formation';
+  const D = reportData(s, scope), org = S.settings.org || 'Organisme de formation';
   const phs = D.phs, nP = phs.length, now = Date.now();
   let y = 0;
 
@@ -181,7 +184,8 @@ async function buildReport(s) {
   doc.setFillColor(42, 167, 184); doc.rect(0, 38, W, 1.2, 'F');
   txt(fit(org.toUpperCase(), CW - 60, 8.5, 'bold'), M, 11, { size: 8.5, style: 'bold', color: [196, 226, 231] });
   txt('Édité le ' + fmtDT(now), W - M, 11, { size: 8.5, color: [196, 226, 231], align: 'right' });
-  txt('Rapport d\'état des lieux du matériel', M, 21.5, { size: 19, style: 'bold', color: [255, 255, 255] });
+  const docTitle = D.scope === 'debut' ? 'État des lieux de début de formation' : D.allDone ? 'État des lieux de fin de formation' : 'Rapport d\'état des lieux du matériel';
+  txt(docTitle, M, 21.5, { size: 19, style: 'bold', color: [255, 255, 255] });
   txt(fit(s.title, CW, 12), M, 30, { size: 12, color: [255, 255, 255] });
   y = 48;
 
@@ -209,8 +213,8 @@ async function buildReport(s) {
 
   /* --- Chiffres clés --- */
   const gap = D.sumIn == null ? null : D.sumIn + D.sumGiven - D.sumOut;
-  const tiles = [['Références', D.rows.length, C.INK], [s.prise ? 'Pièces prises au box' : 'Pièces sorties', D.sumOut, C.INK],
-    [s.depose ? 'Pièces déposées' : 'Pièces rentrées', D.sumIn == null ? '-' : D.sumIn, C.INK],
+  const tiles = [['Références', D.rows.length, C.INK], [D.only ? 'Pièces prévues' : s.prise ? 'Pièces prises au box' : 'Pièces sorties', D.sumOut, C.INK],
+    [D.only ? 'Pièces sorties' : D.scope === 'debut' ? 'Pièces en formation' : s.depose ? 'Pièces déposées' : 'Pièces rentrées', D.sumIn == null ? '-' : D.sumIn, C.INK],
     ['Écart', gap == null ? '-' : signed(gap), gap ? C.BAD : C.INK], ['Anomalies', D.anomalies.length, D.anomalies.length ? (D.blocking ? C.BAD : C.WARN) : C.OK]];
   const tw = (CW - 4 * 3) / 5;
   tiles.forEach((t, i) => {
@@ -264,7 +268,7 @@ async function buildReport(s) {
   /* --- Synthèse par catégorie --- */
   section('Synthèse par catégorie');
   tbl({
-    head: [['Catégorie', 'Références', s.prise ? 'Pièces prises' : 'Pièces sorties', s.depose ? 'Pièces déposées' : 'Pièces rentrées', 'Écart', 'Anomalies']],
+    head: [['Catégorie', 'Références', D.only ? 'Pièces prévues' : s.prise ? 'Pièces prises' : 'Pièces sorties', D.only ? 'Pièces sorties' : D.scope === 'debut' ? 'En formation' : s.depose ? 'Pièces déposées' : 'Pièces rentrées', 'Écart', 'Anomalies']],
     body: [...D.cats.map(c => [c.label, String(c.refs), String(c.out), c.inn == null ? '-' : String(c.inn), c.inn == null ? '-' : signed(c.inn + c.given - c.out), String(c.anomalies)]),
       ['Total', String(D.rows.length), String(D.sumOut), D.sumIn == null ? '-' : String(D.sumIn), gap == null ? '-' : signed(gap), String(D.anomalies.length)]],
     columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' } },
@@ -356,7 +360,7 @@ async function buildReport(s) {
       head: [['Dépôt', 'Véhicule', 'Sortie du box', 'Retour au box']],
       body: [[usesBox(s) ? (s.boxPlace || '-') : '-', s.vehicle || '-',
         !s.prise ? 'Pas de prise : matériel déjà sorti' : pr.doneAt ? 'Validée le ' + fmtDT(pr.doneAt) : 'Non validée',
-        !s.depose ? 'Pas de dépose : matériel conservé' : dp.doneAt ? 'Validé le ' + fmtDT(dp.doneAt) : 'Non validé']],
+        D.scope === 'debut' ? 'À venir' : !s.depose ? 'Pas de dépose : matériel conservé' : dp.doneAt ? 'Validé le ' + fmtDT(dp.doneAt) : 'Non validé']],
       didParseCell: data => { if (data.section === 'body' && /^(Non |Pas de )/.test(String(data.cell.raw))) data.cell.styles.textColor = C.WARN; }
     });
     if (rgCols.length) {
@@ -457,7 +461,7 @@ async function buildReport(s) {
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     if (i > 1) {
-      txt(fit(`Rapport d'état des lieux du matériel - ${s.title}`, CW - 40, 7.5), M, 10, { size: 7.5, color: C.MUT });
+      txt(fit(`${docTitle} - ${s.title}`, CW - 40, 7.5), M, 10, { size: 7.5, color: C.MUT });
       txt(fit(periodOf(s), 38, 7.5), W - M, 10, { size: 7.5, color: C.MUT, align: 'right' });
       doc.setDrawColor(...C.BR); doc.setLineWidth(0.4); doc.line(M, 12.5, W - M, 12.5);
     }
@@ -465,23 +469,23 @@ async function buildReport(s) {
     txt(fit(`${org} - ${s.title}`, CW - 30, 7.5), M, H - 7.5, { size: 7.5, color: C.MUT });
     txt(`Page ${i} / ${n}`, W - M, H - 7.5, { size: 7.5, color: C.MUT, align: 'right' });
   }
-  return { doc, name: `Etat-des-lieux_${slug(s.title)}_${today()}.pdf`, data: D, pages: n };
+  return { doc, name: `Etat-des-lieux${D.scope === 'debut' ? '-DEBUT' : D.allDone ? '-FIN' : ''}_${slug(s.title)}_${today()}.pdf`, data: D, pages: n, title: docTitle };
 }
 
-async function makeReport(s) {
+async function makeReport(s, scope) {
   if (!pdfReady()) return toast('Le module PDF n\'est pas encore chargé. Connectez le téléphone à Internet une première fois, puis rouvrez l\'application.', 6000);
   toast('Préparation du rapport…', 60000);
   let out;
-  try { out = await buildReport(s); } catch (e) { console.error(e); return toast('Le rapport n\'a pas pu être généré.'); }
+  try { out = await buildReport(s, scope); } catch (e) { console.error(e); return toast('Le rapport n\'a pas pu être généré.'); }
   hideToast();
   const blob = out.doc.output('blob');
   const file = new File([blob], out.name, { type: 'application/pdf' });
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-  const subject = `État des lieux du matériel - ${s.title}`;
-  const body = `Bonjour,\n\nVeuillez trouver ci-joint le rapport d'état des lieux du matériel pour la formation « ${s.title} » (${placeOf(s)}, ${periodOf(s)}).\n\n${out.data.verdict}\n\nCordialement,\n${s.trainer || ''}`;
+  const subject = `${out.title} - ${s.title}`;
+  const body = `Bonjour,\n\nVeuillez trouver ci-joint ${out.data.scope === 'debut' ? "l'état des lieux de début" : out.data.allDone ? "l'état des lieux de fin" : "le rapport d'état des lieux"} du matériel pour la formation « ${s.title} » (${placeOf(s)}, ${periodOf(s)}).\n\n${out.data.verdict}\n\nCordialement,\n${s.trainer || ''}`;
   const tone = out.data.tone === 'OK' ? 'ok' : out.data.tone === 'BAD' ? 'warn' : 'info';
   const sh = openSheet(`<div class="pad stack">
-    <h2>Rapport prêt</h2>
+    <h2>${out.data.scope === 'debut' ? 'PDF de début prêt' : out.data.allDone ? 'PDF de fin prêt' : 'Rapport intermédiaire prêt'}</h2>
     <div class="banner ${tone}">${esc(out.data.verdict)}</div>
     <p class="muted small">${out.pages} page(s), ${(blob.size / 1048576).toFixed(1)} Mo. ${s.managerEmail ? 'Destinataire : ' + esc(s.managerEmail) : 'Aucun e-mail de responsable renseigné sur cette formation.'}</p>
     <button class="btn primary big block" data-r="send">Envoyer au responsable</button>

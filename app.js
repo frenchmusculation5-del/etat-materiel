@@ -649,7 +649,8 @@ function viewSession(s) {
     const skip = (ph === 'prise' || ph === 'depose') && (canToggle(s, ph) || started)
       ? `<button class="btn ghost small block" data-act="phase-skip" data-ph="${ph}">${ph === 'prise' ? 'J\'ai déjà le matériel : pas de prise au box' : started ? 'Changement de planning : annuler cette dépose, je garde le matériel' : 'Je garde le matériel : pas de dépose au box'}</button>` : '';
     return step(i + 2, `${p.status === 'done' ? 'done' : ''} ${locked ? 'locked' : ''} ${isCur ? 'current' : ''}`, PHASES[ph].title, hint,
-      (locked ? '' : bar + `<a class="btn ${isCur ? 'primary' : ''} block" href="#/f/${s.id}/${ph}">${label}</a>`) + skip);
+      (locked ? '' : bar + `<a class="btn ${isCur ? 'primary' : ''} block" href="#/f/${s.id}/${ph}">${label}</a>`)
+        + (ph === 'debut' && p.status === 'done' ? `<button class="btn block" data-act="report" data-scope="debut">${ICON.pdf} PDF de début à envoyer</button>` : '') + skip);
   }).join('');
   const addBack = ['prise', 'depose'].filter(ph => !s[ph] && canToggle(s, ph))
     .map(ph => `<button class="btn ghost small" data-act="phase-add" data-ph="${ph}">+ ${ph === 'prise' ? 'Ajouter une prise au box' : 'Ajouter une dépose au box'}</button>`).join('');
@@ -677,9 +678,9 @@ function viewSession(s) {
           : first.status === 'done' ? '<p class="muted small">La formation a commencé : vous pouvez encore ajouter du matériel ou en retirer.</p><button class="btn block" data-act="pick">Ajouter ou retirer du matériel</button>'
           : `<button class="btn ${has ? '' : 'primary'} block" data-act="pick">${has ? 'Modifier la liste' : 'Choisir le matériel'}</button>`)}
       ${steps}
-      ${step(phs.length + 2, `${noReport ? 'locked' : ''} ${allDone ? 'current' : ''}`, 'Rapport PDF',
-        allDone ? 'Rapport complet, prêt à envoyer au responsable.' : noReport ? 'Disponible après la première étape.' : 'Rapport intermédiaire possible. Il sera complet après la dernière étape.',
-        noReport ? '' : `<button class="btn ${allDone ? 'primary' : ''} block" data-act="report">${ICON.pdf} Générer le rapport PDF</button>`)}
+      ${step(phs.length + 2, `${noReport ? 'locked' : ''} ${allDone ? 'current' : ''}`, 'PDF de fin de formation',
+        allDone ? 'Rapport complet (début, fin, écarts, photos), prêt à envoyer au responsable.' : noReport ? 'Disponible après la première étape.' : 'Le rapport complet sera prêt après la dernière étape. Un point intermédiaire est possible.',
+        noReport ? '' : `<button class="btn ${allDone ? 'primary' : ''} block" data-act="report">${ICON.pdf} ${allDone ? 'PDF de fin à envoyer' : 'Rapport intermédiaire'}</button>`)}
     </div>
     ${addBack ? `<div class="row center-row">${addBack}</div>` : ''}
 
@@ -1033,6 +1034,7 @@ function askAfterFin(s) {
     if (b.dataset.k === 'keep' && canToggle(s, 'depose')) {
       s.depose = false; Object.assign(s.phases.depose, { status: 'todo', startedAt: null }); save(); render();
       toast('Formation clôturée sans dépose : le matériel reste avec vous. En cas de changement, « Ajouter une dépose au box » la remet.', 6000);
+      setTimeout(() => { if (typeof makeReport === 'function' && R.name === 'session' && R.s === s) makeReport(s, ''); }, 700);
     } else toast('L\'étape « Dépose au box » vous attend sur cette formation.', 4000);
   });
 }
@@ -1188,7 +1190,7 @@ function openPicker(s) {
         for (const [itemId, qty] of draft) {
           if (s.lines.some(l => l.itemId === itemId)) continue;
           const item = S.items.find(i => i.id === itemId);
-          if (item) next.push(Object.assign(makeLine(item, qty), live ? { addedAt: now } : {}));
+          if (item) next.push(Object.assign(makeLine(item, qty), { at: now }, live ? { addedAt: now } : {}));
         }
         s.lines = next;
         if (!s.depot && depots.includes(dep)) s.depot = dep;
@@ -1204,6 +1206,7 @@ function openPicker(s) {
         saved = true; save(); closeSheet(sh, true); render();
         if (linked) toast(`Liste enregistrée. La photo sert déjà de photo de ${PHASES[phTarget].short.toLowerCase()} pour ${linked} matériel(s).`, 5000);
         else if (live) toast('Liste mise à jour : le stock et les étapes suivantes en tiennent compte.', 4000);
+        else toast(`${draft.size} matériel(s) sorti(s) : ils sont dès maintenant dans votre stock « Avec moi ».`, 4500);
         return;
       }
     }
@@ -1579,6 +1582,7 @@ const ACT = {
     location.hash = '#/f/' + s.id;
     // Fin de formation validée : c'est souvent là qu'on sait enfin si le matériel repart au box ou reste avec soi.
     if (ph === 'fin' && s.depose && canToggle(s, 'depose')) setTimeout(() => { if (R.name === 'session' && R.s === s) askAfterFin(s); }, 500);
+    else if (typeof makeReport === 'function' && (ph === 'debut' || !nx)) setTimeout(() => { if (R.name === 'session' && R.s === s) makeReport(s, nx ? 'debut' : ''); }, 600);
   },
   async 'phase-reopen'() {
     const s = R.s, ph = R.ph, nx = nextPhase(s, ph);
@@ -1587,7 +1591,7 @@ const ACT = {
     Object.assign(s.phases[ph], { status: 'open', doneAt: null, signature: null, geo: null });
     save(); render();
   },
-  report() { if (typeof makeReport === 'function') makeReport(R.s); },
+  report(el) { if (typeof makeReport === 'function') makeReport(R.s, (el && el.dataset.scope) || ''); },
   'item-new'() { itemForm(null); },
   'item-edit'(el) { itemForm(S.items.find(i => i.id === el.dataset.id)); },
   async 'item-del'(el) {
