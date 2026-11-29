@@ -754,23 +754,23 @@
     },
     {
       "code": "AIR-COMP-1",
-      "name": "Compresseur d'air - n° 1",
+      "name": "Compresseur d'air portable - n° 1",
       "cat": "air",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Modèle et numéro à relever sur la plaque."
+      "notes": "Petit compresseur sans cuve (tête blanche à ailettes, poignée noire), avec régulateur de pression et tuyaux pneumatiques. Rangé dans sa caisse en bois. Modèle à relever sur la plaque."
     },
     {
       "code": "AIR-COMP-2",
-      "name": "Compresseur d'air - n° 2",
+      "name": "Compresseur d'air portable - n° 2",
       "cat": "air",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Modèle et numéro à relever sur la plaque."
+      "notes": "Petit compresseur sans cuve (tête blanche à ailettes, poignée noire), avec régulateur de pression et tuyaux pneumatiques. Rangé dans sa caisse en bois. Modèle à relever sur la plaque."
     }
   ],
   "retirer": [
