@@ -3,7 +3,7 @@
   "items": [
     {
       "code": "AUT-S7-1200",
-      "name": "API Siemens S7-1200 - Poste 1",
+      "name": "API Siemens S7-1200 - Poste 1 (CPU 1214C V3.0)",
       "cat": "automate",
       "qty": 1,
       "serial": "",
@@ -13,7 +13,7 @@
     },
     {
       "code": "AUT-M340",
-      "name": "API Schneider M340 - Poste 1",
+      "name": "API Schneider M340 - Poste 1 (CPU P3420102 CANopen)",
       "cat": "automate",
       "qty": 1,
       "serial": "10007",
@@ -23,32 +23,12 @@
     },
     {
       "code": "AUT-S7-1200-P2",
-      "name": "API Siemens S7-1200 - Poste 2",
+      "name": "API Siemens S7-1200 - Poste 2 (CPU 1214C V3.0)",
       "cat": "automate",
       "qty": 1,
       "serial": "",
       "location": "",
       "notes": "Bac gris. 1 x CPU 1214C (V3.0).",
-      "depot": "Ouest"
-    },
-    {
-      "code": "AUT-S7-1200-P3",
-      "name": "API Siemens S7-1200 - Poste 3",
-      "cat": "automate",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0).",
-      "depot": "Ouest"
-    },
-    {
-      "code": "AUT-S7-1200-P4",
-      "name": "API Siemens S7-1200 - Poste 4",
-      "cat": "automate",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0).",
       "depot": "Ouest"
     },
     {
@@ -113,7 +93,7 @@
     },
     {
       "code": "AUT-M340-P5",
-      "name": "API Schneider M340 - Poste 5",
+      "name": "API Schneider M340 - Poste 5 (CPU P34100 Switch Eth.)",
       "cat": "automate",
       "qty": 1,
       "serial": "10011",
@@ -123,7 +103,7 @@
     },
     {
       "code": "AUT-M340-P6",
-      "name": "API Schneider M340 - Poste 6",
+      "name": "API Schneider M340 - Poste 6 (CPU P34100 Switch Eth.)",
       "cat": "automate",
       "qty": 1,
       "serial": "10012",
@@ -133,7 +113,7 @@
     },
     {
       "code": "AUT-M340-P7",
-      "name": "API Schneider M340 - Poste 7",
+      "name": "API Schneider M340 - Poste 7 (CPU P342020)",
       "cat": "automate",
       "qty": 1,
       "serial": "10013",
@@ -153,7 +133,7 @@
     },
     {
       "code": "AUT-S7-1200-P6",
-      "name": "API Siemens S7-1200 - Poste 6",
+      "name": "API Siemens S7-1200 - Poste 6 (CPU 1214C V4.x)",
       "cat": "automate",
       "qty": 1,
       "serial": "",
@@ -163,7 +143,7 @@
     },
     {
       "code": "AUT-S7-1200-P8",
-      "name": "API Siemens S7-1200 - Poste 8",
+      "name": "API Siemens S7-1200 - Poste 8 (CPU 1214C V4.x)",
       "cat": "automate",
       "qty": 1,
       "serial": "",
@@ -173,7 +153,7 @@
     },
     {
       "code": "AUT-S7-300-P2",
-      "name": "API Siemens S7-300 (CPU 313C-2 DP) - Poste 2",
+      "name": "API Siemens S7-300 - Poste 2 (CPU 313C-2 DP)",
       "cat": "automate",
       "qty": 1,
       "serial": "",
@@ -771,12 +751,34 @@
       "location": "",
       "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
       "depot": "Ouest"
+    },
+    {
+      "code": "AIR-COMP-1",
+      "name": "Compresseur d'air - n° 1",
+      "cat": "air",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Modèle et numéro à relever sur la plaque."
+    },
+    {
+      "code": "AIR-COMP-2",
+      "name": "Compresseur d'air - n° 2",
+      "cat": "air",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Modèle et numéro à relever sur la plaque."
     }
   ],
   "retirer": [
     "AUT-M340-P2",
     "AUT-M340-P3",
     "AUT-M340-P4",
+    "AUT-S7-1200-P3",
+    "AUT-S7-1200-P4",
     "PLATEAU2-E2",
     "PLATEAU2-E3",
     "PLATEAU2-E4"
