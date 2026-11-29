@@ -235,7 +235,11 @@ function stockMessage(o) {
   const mine = all.filter(x => x.moi > 0), miss = all.filter(x => x.manquant > 0), atBox = all.filter(x => x.box > 0);
   const lentRows = all.filter(x => x.lentTotal > 0);
   const pcs = (rows, f) => rows.reduce((t, x) => t + f(x), 0);
-  const ref = it => `${it.name}${it.depot ? ' [stock ' + it.depot + ']' : ''}${it.code ? ' (' + it.code + (it.serial && it.serial !== it.code ? ', n° ' + it.serial : '') + ')' : ''}`;
+  // Le code n'est pas répété quand il figure déjà dans le nom (cas des PC).
+  const ref = it => {
+    const bits = [it.code && !it.name.includes(it.code) ? it.code : '', it.serial && it.serial !== it.code ? 'n° ' + it.serial : ''].filter(Boolean);
+    return `${it.name}${it.depot ? ' [stock ' + it.depot + ']' : ''}${bits.length ? ' (' + bits.join(', ') + ')' : ''}`;
+  };
   const stateText = x => {
     if (!x.last) return 'état non relevé';
     const d = [STATES[x.last.state].label.toLowerCase()];
