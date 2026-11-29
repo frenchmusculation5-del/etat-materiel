@@ -170,7 +170,7 @@
       "location": "",
       "depot": "Ouest",
       "notes": "Plateau tournant, vérins, boîte à boutons. Rangé dans sa caisse en bois.",
-      "photo": "photos/PLATEAU-14.jpg"
+      "photo": "photos/PLATEAU-V2-1.jpg"
     },
     {
       "code": "PLATEAU-V2-6",
@@ -181,7 +181,7 @@
       "location": "",
       "depot": "Ouest",
       "notes": "Plateau tournant, vérins, boîte à boutons. Rangé dans sa caisse en bois.",
-      "photo": "photos/PLATEAU-14.jpg"
+      "photo": "photos/PLATEAU-V2-6.jpg"
     },
     {
       "code": "PLATEAU-V2-12",
@@ -192,7 +192,7 @@
       "location": "",
       "depot": "Ouest",
       "notes": "Plateau tournant, vérins, boîte à boutons. Rangé dans sa caisse en bois.",
-      "photo": "photos/PLATEAU-14.jpg"
+      "photo": "photos/PLATEAU-V2-12.jpg"
     },
     {
       "code": "PLATEAU-14",
@@ -770,7 +770,8 @@
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Compresseur silencieux lubrifié, à cuve. 230 V monophasé, 0,34 kW, 2,4 A, 2900 tr/min. Débit 50 l/min à vide, 32 l/min à 8 bar. Service intermittent : 15 min de marche puis 15 min d'arrêt. Régulateur avec manomètre 0-10 bar et filtre, purge de cuve, voyant de niveau d'huile. À protéger de la pluie et de l'humidité. Rangé dans sa caisse en bois avec ses tuyaux."
+      "notes": "Compresseur silencieux lubrifié, à cuve. 230 V monophasé, 0,34 kW, 2,4 A, 2900 tr/min. Débit 50 l/min à vide, 32 l/min à 8 bar. Service intermittent : 15 min de marche puis 15 min d'arrêt. Régulateur avec manomètre 0-10 bar et filtre, purge de cuve, voyant de niveau d'huile. À protéger de la pluie et de l'humidité. Rangé dans sa caisse en bois avec ses tuyaux.",
+      "photo": "photos/AIR-COMP.jpg"
     },
     {
       "code": "AIR-COMP-2",
@@ -780,7 +781,8 @@
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Supposé identique au n° 1, à confirmer. Compresseur silencieux lubrifié, à cuve. 230 V monophasé, 0,34 kW, 2,4 A, 2900 tr/min. Débit 50 l/min à vide, 32 l/min à 8 bar. Service intermittent : 15 min de marche puis 15 min d'arrêt. Régulateur avec manomètre 0-10 bar et filtre, purge de cuve, voyant de niveau d'huile. À protéger de la pluie et de l'humidité."
+      "notes": "Supposé identique au n° 1, à confirmer. Compresseur silencieux lubrifié, à cuve. 230 V monophasé, 0,34 kW, 2,4 A, 2900 tr/min. Débit 50 l/min à vide, 32 l/min à 8 bar. Service intermittent : 15 min de marche puis 15 min d'arrêt. Régulateur avec manomètre 0-10 bar et filtre, purge de cuve, voyant de niveau d'huile. À protéger de la pluie et de l'humidité.",
+      "photo": "photos/AIR-COMP.jpg"
     }
   ],
   "retirer": [

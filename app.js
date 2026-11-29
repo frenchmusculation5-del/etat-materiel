@@ -234,7 +234,11 @@ function lineInfo(l) {
 const safePhoto = p => /^photos\/[\w.-]+\.(jpe?g|png|webp)$/i.test(String(p || '')) ? String(p) : '';
 const refPhoto = (p, cls = 'ref-photo') => safePhoto(p) ? `<img class="${cls}" src="${esc(p)}" alt="Photo de référence" onerror="this.hidden=true">` : '';
 /* Quantité attendue à une étape : celle constatée à l'étape précédente, à défaut celle prévue. */
+/* Un matériel retiré de la formation ne concerne plus les étapes validées après son retrait. */
+const lineGone = (s, ph, l) => !!l.removedAt && (s.phases[ph].status !== 'done' || s.phases[ph].doneAt > l.removedAt);
+const goneLabel = l => (l.removedWhy === 'box' ? 'Rendu au dépôt' : 'Retiré de la formation');
 function expectedQty(s, ph, l) {
+  if (lineGone(s, ph, l)) return 0;
   const a = phasesOf(s); let base = l.qty;
   for (let i = a.indexOf(ph) - 1; i >= 0; i--) { const c = s.phases[a[i]].checks[l.itemId]; if (c && c.qty != null) { base = c.qty; break; } }
   return Math.max(0, base - givenInfo(s, ph, l.itemId).n);
@@ -256,7 +260,7 @@ function givenInfo(s, ph, itemId) {
 /* Les formations en cours (commencées, pas terminées) qui contiennent ce matériel. */
 const liveSessionsWith = itemIds => S.sessions.filter(s => {
   const a = phasesOf(s);
-  return s.phases[a[0]].status === 'done' && s.phases[a[a.length - 1]].status !== 'done' && s.lines.some(l => itemIds.includes(l.itemId));
+  return s.phases[a[0]].status === 'done' && s.phases[a[a.length - 1]].status !== 'done' && s.lines.some(l => !l.removedAt && itemIds.includes(l.itemId));
 });
 function getCheck(s, ph, itemId, create) {
   const p = s.phases[ph];
@@ -268,7 +272,10 @@ function getCheck(s, ph, itemId, create) {
   return p.checks[itemId];
 }
 function checkStatus(s, ph, l) {
-  const c = s.phases[ph].checks[l.itemId];
+  const c = s.phases[ph].checks[l.itemId], ps = s.phases[ph];
+  if (lineGone(s, ph, l) && (!c || !c.state)) return { kind: 'done', issues: [], c, given: { n: 0, who: '', label: goneLabel(l) } };
+  // Ajouté après la validation de cette étape : rien à y contrôler.
+  if (l.addedAt && ps.status === 'done' && ps.doneAt < l.addedAt && !c) return { kind: 'done', issues: [], c, late: true };
   // Tout a été remis à un collègue : il n'y a plus rien à contrôler pour ce matériel à cette étape.
   const g = givenInfo(s, ph, l.itemId), pv = prevPhase(s, ph), pc = pv ? s.phases[pv].checks[l.itemId] : null;
   const gone = g.n > 0 ? g : pc && pc.given ? { n: 0, who: pc.given } : null; // remis à cette étape, ou déjà à la précédente
@@ -595,7 +602,7 @@ function viewHome() {
 
 function viewSession(s) {
   const phs = phasesOf(s), first = s.phases[phs[0]], last = s.phases[phs[phs.length - 1]];
-  const total = s.lines.reduce((a, l) => a + l.qty, 0), has = s.lines.length > 0;
+  const act = s.lines.filter(l => !l.removedAt), total = act.reduce((a, l) => a + l.qty, 0), has = s.lines.length > 0;
   const noReport = first.status !== 'done', allDone = last.status === 'done';
   const cur = phs.find(ph => s.phases[ph].status !== 'done');
   const st = sessStatus(s), pct = sessPercent(s);
@@ -635,8 +642,9 @@ function viewSession(s) {
 
     <div class="card steps">
       ${step(1, has ? 'done' : 'current', 'Matériel sorti',
-        has ? `${s.lines.length} référence(s), ${total} pièce(s) au total.` : 'Choisissez ce qui part en formation.',
-        first.status === 'done' ? '<p class="muted small">Liste verrouillée : la première étape est validée.</p>'
+        has ? `${act.length} référence(s), ${total} pièce(s) au total.${s.lines.length > act.length ? ` ${s.lines.length - act.length} sortie(s) en cours de route.` : ''}` : 'Choisissez ce qui part en formation.',
+        allDone ? '<p class="muted small">Formation terminée : la liste ne change plus.</p>'
+          : first.status === 'done' ? '<p class="muted small">La formation a commencé : vous pouvez encore ajouter du matériel ou en retirer.</p><button class="btn block" data-act="pick">Ajouter ou retirer du matériel</button>'
           : `<button class="btn ${has ? '' : 'primary'} block" data-act="pick">${has ? 'Modifier la liste' : 'Choisir le matériel'}</button>`)}
       ${steps}
       ${step(phs.length + 2, `${noReport ? 'locked' : ''} ${allDone ? 'current' : ''}`, 'Rapport PDF',
@@ -690,7 +698,8 @@ function viewPhase(s, ph) {
     const info = lineInfo(l), c = st.c;
     let chips = '';
     const g = st.given || givenInfo(s, ph, l.itemId);
-    if (st.given) chips = `<span class="chip info wrap">Remis à ${esc(g.who)}</span>`;
+    if (st.given) chips = `<span class="chip info wrap">${esc(g.label || 'Remis à ' + g.who)}</span>`;
+    else if (st.late) chips = '<span class="chip todo wrap">Ajouté ensuite</span>';
     else if (st.kind === 'todo') chips = '<span class="chip todo">À faire</span>';
     else {
       if (c.state) chips += `<span class="chip ${STATES[c.state].cls}">${STATES[c.state].label}</span>`;
@@ -698,7 +707,7 @@ function viewPhase(s, ph) {
       if (c.qty != null && c.qty !== exp) chips += `<span class="chip bad num">Écart ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp}</span>`;
     }
     const sub = [CATS[info.cat] ? CATS[info.cat].label : '', info.code, c && c.photos.length ? `${c.photos.length} photo(s)` : '', c && c.scannedAt ? 'scanné' : '', g.n && !st.given ? `${g.n} remis à ${g.who}` : ''].filter(Boolean).join(' · ');
-    return `<button class="item ${st.given ? 'is-given' : st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
+    return `<button class="item ${st.given || st.late ? 'is-given' : st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
       <span class="qty-badge">${c && c.qty != null ? c.qty : '–'}/${exp}</span>
       <span class="item-main"><span class="item-name">${esc(info.name)}</span><br><span class="item-sub">${esc(sub)}</span></span>
       <span class="item-side">${chips}</span>
@@ -978,12 +987,29 @@ const FORMS = {
 };
 
 /* ================= Sélection du matériel d'une formation ================= */
+/* Où va le matériel qu'on retire d'une formation déjà commencée. Renvoie 'box', 'keep' ou '' (annulé). */
+function askRemoval(n) {
+  return new Promise(res => {
+    let done = false;
+    const sh = openSheet(`<div class="pad stack"><h2>${n} matériel(s) quittent la formation</h2>
+      <p class="muted small">Où vont-ils ? Le stock sera mis à jour, et le rapport gardera la trace de ce qui a déjà été contrôlé.</p>
+      <button class="btn primary block" data-w="box">Rendus au dépôt</button>
+      <button class="btn block" data-w="keep">Je les garde avec moi (autre formation)</button>
+      <p class="muted small">Pour du matériel laissé à un collègue, annulez et passez par l'onglet Dépose : il sera retiré d'ici tout seul.</p>
+      <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button></div></div>`, { onClose: () => { if (!done) res(''); } });
+    sh.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; done = true; closeSheet(sh, true); res(b.dataset.w); });
+  });
+}
 function openPicker(s) {
-  const draft = new Map(s.lines.map(l => [l.itemId, l.qty]));
+  // Formation déjà commencée : on ajoute ou on retire, sans toucher à ce qui a été contrôlé.
+  const live = s.phases[phasesOf(s)[0]].status === 'done';
+  const active = s.lines.filter(l => !l.removedAt);
+  const draft = new Map(active.map(l => [l.itemId, l.qty]));
+  const fixed = new Set(live ? active.map(l => l.itemId) : []);
   let q = '', onlyDepot = !!s.depot;
   const sh = openSheet(`<div class="pad stack">
-    <h2>Matériel sorti</h2>
-    <p class="muted small">Touchez un matériel pour l'ajouter, puis réglez la quantité emportée.</p>
+    <h2>${live ? 'Matériel en cours de formation' : 'Matériel sorti'}</h2>
+    <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : 'Touchez un matériel pour l\'ajouter, puis réglez la quantité emportée.'}</p>
     <div class="row"><input class="input grow" id="pick-q" type="search" placeholder="Rechercher"><button class="btn" data-p="scan">${ICON.scan} Scanner</button></div>
     ${s.depot ? `<label class="check"><input type="checkbox" id="pick-depot" checked><span>Seulement le stock « ${esc(s.depot)} »</span></label>` : ''}
     <div class="stack tight" id="pick-list"></div>
@@ -991,13 +1017,16 @@ function openPicker(s) {
   </div>`);
   const draw = () => {
     const nq = norm(q);
-    const items = S.items.filter(i => (!onlyDepot || (i.depot || '') === s.depot || draft.has(i.id)) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
-      .sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
+    const items = S.items.filter(i => (!onlyDepot || (i.depot || '') === s.depot || draft.has(i.id) || fixed.has(i.id)) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
+      .sort((a, b) => (fixed.has(b.id) - fixed.has(a.id)) || a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
     $('#pick-list', sh).innerHTML = S.items.length ? (items.map(i => {
-      const on = draft.has(i.id);
+      const on = draft.has(i.id), kept = fixed.has(i.id);
+      const side = !on ? (kept ? '<span class="chip warn">Sera retiré</span>' : '')
+        : kept ? '<span class="chip ok">Dans la formation</span>'
+        : `<span class="stepper sm"><button data-p="minus" data-id="${i.id}" aria-label="Moins">−</button><span>${draft.get(i.id)}</span><button data-p="plus" data-id="${i.id}" aria-label="Plus">+</button></span>`;
       return `<div class="pick ${on ? 'on' : ''}">
         <button class="pick-main" data-p="toggle" data-id="${i.id}"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc(CATS[i.cat].label)} · ${esc(i.code)} · stock ${i.qty}</span></button>
-        ${on ? `<span class="stepper sm"><button data-p="minus" data-id="${i.id}" aria-label="Moins">−</button><span>${draft.get(i.id)}</span><button data-p="plus" data-id="${i.id}" aria-label="Plus">+</button></span>` : ''}
+        ${side}
       </div>`;
     }).join('') || '<p class="muted">Aucun résultat.</p>')
       : '<p class="banner info">Aucun matériel enregistré. Ajoutez-en d\'abord dans l\'onglet Matériel.</p>';
@@ -1009,7 +1038,11 @@ function openPicker(s) {
     const b = e.target.closest('[data-p]'); if (!b) return;
     const id = b.dataset.id, it = S.items.find(i => i.id === id);
     switch (b.dataset.p) {
-      case 'toggle': if (draft.has(id)) draft.delete(id); else draft.set(id, it.qty); break;
+      case 'toggle': {
+        const old = active.find(l => l.itemId === id);
+        if (draft.has(id)) draft.delete(id); else draft.set(id, old ? old.qty : it.qty);
+        break;
+      }
       case 'minus': draft.get(id) <= 1 ? draft.delete(id) : draft.set(id, draft.get(id) - 1); break;
       case 'plus': draft.set(id, draft.get(id) + 1); break;
       case 'scan': {
@@ -1021,14 +1054,32 @@ function openPicker(s) {
         toast(`Ajouté : ${f.name}`);
         break;
       }
-      case 'save':
-        s.lines = [...draft.entries()].map(([itemId, qty]) => {
-          const old = s.lines.find(l => l.itemId === itemId), item = S.items.find(i => i.id === itemId);
-          return item ? makeLine(item, qty) : Object.assign({}, old, { qty });
-        });
+      case 'save': {
+        const now = Date.now(), leaving = active.filter(l => !draft.has(l.itemId));
+        let why = '';
+        if (live && leaving.length) { why = await askRemoval(leaving.length); if (!why) return; }
+        const next = [];
+        for (const l of s.lines) {
+          if (l.removedAt) {            // déjà sorti : on le remet seulement s'il a été recoché
+            if (draft.has(l.itemId)) { delete l.removedAt; delete l.removedWhy; l.addedAt = now; l.qty = draft.get(l.itemId); }
+            next.push(l);
+          } else if (draft.has(l.itemId)) {
+            if (!fixed.has(l.itemId)) l.qty = draft.get(l.itemId);
+            next.push(l);
+          } else if (live) { l.removedAt = now; l.removedWhy = why; next.push(l); } // garde la trace de ce qui a été contrôlé
+        }
+        for (const [itemId, qty] of draft) {
+          if (s.lines.some(l => l.itemId === itemId)) continue;
+          const item = S.items.find(i => i.id === itemId);
+          if (item) next.push(Object.assign(makeLine(item, qty), live ? { addedAt: now } : {}));
+        }
+        s.lines = next;
         // Les quantités prévues ont pu changer : on réaligne les contrôles de départ non encore saisis.
         for (const ph of ['prise', 'debut']) for (const l of s.lines) { const c = s.phases[ph].checks[l.itemId]; if (c && !c.at) c.qty = expectedQty(s, ph, l); }
-        save(); closeSheet(sh, true); render(); return;
+        save(); closeSheet(sh, true); render();
+        if (live) toast('Liste mise à jour : le stock et les étapes suivantes en tiennent compte.', 4000);
+        return;
+      }
     }
     draw();
   });
@@ -1077,6 +1128,7 @@ function openCheck(s, ph, startId) {
         </div>
       </div>
       ${refPhoto(info.photo)}
+      ${st.given && st.given.label ? `<div class="banner info"><strong>${esc(st.given.label)}</strong> le ${fmtDT(l.removedAt)} : ce matériel a quitté la formation, il n'y a plus rien à contrôler ici.</div>` : ''}
       ${g.n ? `<div class="banner info"><strong>${g.n} pièce(s) remise(s) à ${esc(g.who)}</strong> depuis l'étape précédente. ${exp ? `Il en reste ${exp} à contrôler.` : `Il n'y a plus rien à contrôler ici : ce matériel a quitté la formation.`}</div>` : ''}
       ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${PHASES[pv].short} » :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
         ${!ro && before.state ? '<button class="btn block" data-k="same">Rien n\'a changé : même état, même quantité</button>' : ''}</div>` : ''}
@@ -1377,11 +1429,11 @@ const ACT = {
     const miss = proofIssues(s, ph);
     if (miss.length) return toast(`Il manque encore ${miss.join(' et ')}.`, 5000);
     // Le matériel entièrement remis à un collègue est noté comme tel : quantité 0, sans état à saisir.
-    for (const l of s.lines) { const st = checkStatus(s, ph, l); if (st.given) Object.assign(getCheck(s, ph, l.itemId, true), { qty: 0, given: st.given.who, at: Date.now() }); }
+    for (const l of s.lines) { const st = checkStatus(s, ph, l); if (st.given) Object.assign(getCheck(s, ph, l.itemId, true), st.given.label ? { qty: 0, removed: st.given.label, at: Date.now() } : { qty: 0, given: st.given.who, at: Date.now() }); }
     const cs = s.lines.map(l => ({ c: p.checks[l.itemId], exp: expectedQty(s, ph, l) }));
-    const nGiven = cs.filter(x => x.c.given).length;
-    const nDef = cs.filter(x => !x.c.given && x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
-    const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length - nGiven} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.${nGiven ? ` ${nGiven} remis à un collègue.` : ''}<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
+    const nGiven = cs.filter(x => x.c.given || x.c.removed).length;
+    const nDef = cs.filter(x => !x.c.given && !x.c.removed && x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
+    const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length - nGiven} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.${nGiven ? ` ${nGiven} sorti(s) de la formation en cours de route.` : ''}<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
     const sig = await openSignature(`Valider ${PHASES[ph].act}`, intro, s.trainer);
     if (!sig) return;
     Object.assign(p, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), signature: sig.data, signer: sig.name });

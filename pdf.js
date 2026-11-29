@@ -18,13 +18,16 @@ const slug = t => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^
 /* Rassemble tout ce que le rapport affiche : lignes, écarts, anomalies, répartitions par étape et par catégorie. */
 function reportData(s) {
   const phs = phasesOf(s), first = phs[0], last = phs[phs.length - 1];
+  /* Quantité constatée en dernier avant qu'un matériel quitte la formation. */
+  const leftQty = l => { let q = 0; for (const ph of phs) { const p = s.phases[ph], c = p.checks[l.itemId]; if (p.status === 'done' && p.doneAt < l.removedAt && c && c.qty != null) q = c.qty; } return q; };
   const rows = s.lines.map(l => {
     const info = lineInfo(l), it = S.items.find(i => i.id === l.itemId), ck = {}, exp = {};
     for (const ph of phs) { ck[ph] = s.phases[ph].checks[l.itemId] || null; exp[ph] = expectedQty(s, ph, l); }
     const qOut = ck[first] && ck[first].qty != null ? ck[first].qty : l.qty;
     const qIn = ck[last] && ck[last].qty != null ? ck[last].qty : null;
     // Les pièces remises à un collègue en cours de formation ne sont pas un écart : elles sont comptées à part.
-    const given = phs.reduce((t, ph) => t + givenInfo(s, ph, l.itemId).n, 0);
+    let given = phs.reduce((t, ph) => t + givenInfo(s, ph, l.itemId).n, 0);
+    if (l.removedAt) given += leftQty(l); // retiré de la formation : la dernière quantité constatée avant son départ
     return { l, info, cat: CATS[info.cat] ? info.cat : 'autre', notes: it ? (it.notes || '') : '', ck, exp, qOut, qIn, given, ecart: qIn == null ? null : qIn + given - qOut };
   });
   const anomalies = [];
@@ -62,7 +65,7 @@ function reportData(s) {
   const states = {};
   for (const ph of phs) {
     const o = { ok: 0, defaut: 0, hs: 0, manquant: 0, none: 0, given: 0 };
-    for (const r of rows) { const c = r.ck[ph]; o[c && c.given ? 'given' : c && c.state ? c.state : 'none']++; }
+    for (const r of rows) { const c = r.ck[ph]; o[c && (c.given || c.removed) ? 'given' : c && c.state ? c.state : 'none']++; }
     states[ph] = o;
   }
   const cats = Object.keys(CATS).map(k => {
@@ -80,12 +83,15 @@ function reportData(s) {
   const t0 = s.phases[first].doneAt, t1 = s.phases[last].status === 'done' ? s.phases[last].doneAt : Infinity;
   const mine = new Set(s.lines.map(l => l.itemId)), gifts = [];
   if (t0) for (const t of S.transfers) if (t.status === 'done' && t.dir === 'out' && t.doneAt > t0 && t.doneAt <= t1)
-    for (const l of t.lines) if (mine.has(l.itemId)) gifts.push({ name: lineInfo(l).name, qty: l.qty, to: t.person || '-', at: t.doneAt, state: l.state, ref: trRef(t) });
+    for (const l of t.lines) if (mine.has(l.itemId)) gifts.push({ name: lineInfo(l).name, qty: l.qty, to: 'Remis à ' + (t.person || 'un collègue'), at: t.doneAt, state: l.state, ref: trRef(t) });
+  for (const l of s.lines) if (l.removedAt) gifts.push({ name: lineInfo(l).name, qty: leftQty(l), to: l.removedWhy === 'box' ? 'Rendu au dépôt' : 'Gardé par le formateur, hors formation', at: l.removedAt, state: null, ref: '-' });
+  gifts.sort((a, b) => a.at - b.at);
+  const added = s.lines.filter(l => l.addedAt).map(l => ({ name: lineInfo(l).name, qty: l.qty, at: l.addedAt })).sort((a, b) => a.at - b.at);
   let verdict, tone;
   if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${PHASES[pending].label} » n'est pas encore validée.`; tone = 'WARN'; }
   else if (!anomalies.length) { verdict = 'Matériel complet et conforme au retour.'; tone = 'OK'; }
   else { verdict = `${anomalies.length} anomalie(s) à traiter` + (blocking ? `, dont ${blocking} bloquante(s).` : '.'); tone = blocking ? 'BAD' : 'WARN'; }
-  return { phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, blocking, verdict, tone };
+  return { phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, blocking, verdict, tone };
 }
 
 async function buildReport(s) {
@@ -187,7 +193,7 @@ async function buildReport(s) {
   const boxUse = s.prise && s.depose ? 'Prise et dépose au box' : s.prise ? 'Prise au box, matériel conservé ensuite (pas de dépose)' : s.depose ? 'Dépose au box, matériel déjà sorti (pas de prise)' : 'Sans passage au box';
   if (usesBox(s) || s.vehicle || s.depot) infos.push(['Stock et dépôt', [s.depot ? 'Stock ' + s.depot : '', usesBox(s) ? s.boxPlace : ''].filter(Boolean).join(' - ') || '-'], ['Véhicule', s.vehicle || '-']);
   infos.push(['Passage au box', boxUse]);
-  if (D.sumGiven) infos.push(['Remis à un collègue pendant la formation', `${D.sumGiven} pièce(s) : voir le détail plus bas`]);
+  if (D.sumGiven || D.added.length) infos.push(['Changements en cours de formation', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
   infos.forEach((it, i) => {
     const x = M + (i % 2) * (CW / 2), yy = y + Math.floor(i / 2) * 11;
     txt(it[0].toUpperCase(), x, yy, { size: 7, color: C.MUT, style: 'bold' });
@@ -273,7 +279,7 @@ async function buildReport(s) {
 
   /* --- Synthèse du matériel : une colonne par étape --- */
   section('Synthèse du matériel', 'quantité - état constatés à chaque étape');
-  const phCell = c => c && c.given ? 'Remis à ' + c.given : !c || (c.qty == null && !c.state) ? '-' : `${c.qty != null ? c.qty : '?'} - ${c.state ? STATES[c.state].label : 'à préciser'}`;
+  const phCell = c => c && c.given ? 'Remis à ' + c.given : c && c.removed ? c.removed : !c || (c.qty == null && !c.state) ? '-' : `${c.qty != null ? c.qty : '?'} - ${c.state ? STATES[c.state].label : 'à préciser'}`;
   const phCols = phs.map((_, i) => i + (nP > 2 ? 3 : 4)), ecCol = phCols[phCols.length - 1] + 1;
   tbl({
     head: [['N°', 'Désignation', ...(nP > 2 ? [] : ['Catégorie']), 'Code / N° série', ...phs.map(ph => nP > 2 ? PHASES[ph].short : PHASES[ph].label), 'Écart']],
@@ -308,9 +314,9 @@ async function buildReport(s) {
   /* --- Remarques du formateur --- */
   /* --- Matériel remis à un collègue pendant la formation --- */
   if (D.gifts.length) {
-    section('Matériel remis à un collègue pendant la formation', `${D.sumGiven} pièce(s)`);
+    section('Matériel sorti de la formation en cours de route', `${D.sumGiven} pièce(s)`);
     tbl({
-      head: [['Matériel', 'Qté', 'Remis à', 'Le', 'État à la remise', 'Bon de dépose']],
+      head: [['Matériel', 'Qté', 'Destination', 'Le', 'État à la remise', 'Bon de dépose']],
       body: D.gifts.map(g => [g.name, String(g.qty), g.to, fmtDT(g.at), g.state ? STATES[g.state].label : '-', g.ref]),
       columnStyles: { 0: { cellWidth: 52, fontStyle: 'bold' }, 1: { cellWidth: 11, halign: 'center' } },
       didParseCell: colorStates([4])
@@ -318,6 +324,15 @@ async function buildReport(s) {
     y -= 3;
     txt('Ce matériel a quitté la formation à la date indiquée : il n\'est plus attendu aux étapes suivantes et n\'est pas compté comme un écart.', M, y, { size: 8, color: C.MUT });
     y += 7;
+  }
+
+  if (D.added.length) {
+    section('Matériel ajouté en cours de formation', `${D.added.length} matériel(s)`);
+    tbl({
+      head: [['Matériel', 'Qté', 'Ajouté le']],
+      body: D.added.map(a => [a.name, String(a.qty), fmtDT(a.at)]),
+      columnStyles: { 0: { fontStyle: 'bold' }, 1: { cellWidth: 14, halign: 'center' }, 2: { cellWidth: 40 } }
+    });
   }
 
   if (s.notes) {
@@ -394,7 +409,7 @@ async function buildReport(s) {
     tbl({
       head: [['', ...phs.map(ph => PHASES[ph].label)]],
       body: [
-        ['Quantité', ...phs.map((ph, i) => cell(r.ck[ph], c => c.given ? 'Remis à ' + c.given : c.qty != null ? `${c.qty} (${i ? 'attendu' : 'prévu'} : ${r.exp[ph]})` : '-'))],
+        ['Quantité', ...phs.map((ph, i) => cell(r.ck[ph], c => c.given ? 'Remis à ' + c.given : c.removed ? c.removed : c.qty != null ? `${c.qty} (${i ? 'attendu' : 'prévu'} : ${r.exp[ph]})` : '-'))],
         ['État', ...phs.map(ph => stLabel(r.ck[ph]))],
         ['Défauts', ...phs.map(ph => cell(r.ck[ph], list))],
         ['Commentaire', ...phs.map(ph => cell(r.ck[ph], c => c.note || '-'))],

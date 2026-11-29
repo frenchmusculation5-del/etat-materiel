@@ -19,6 +19,7 @@ function stockState() {
   const st = new Map(S.items.map(i => [i.id, { item: i, moi: 0, manquant: 0, lent: new Map(), last: null, log: [] }]));
   const ev = [];
   for (const s of S.sessions) for (const ph of phasesOf(s)) { const p = s.phases[ph]; if (p.status === 'done') ev.push({ at: p.doneAt || 0, type: 'phase', s, ph }); }
+  for (const s of S.sessions) for (const l of s.lines) if (l.removedAt) ev.push({ at: l.removedAt, type: 'leave', s, l });
   for (const t of S.transfers) if (t.status === 'done') ev.push({ at: t.doneAt || 0, type: 'transfer', t });
   for (const m of S.moves) ev.push({ at: m.at || 0, type: 'adjust', m });
   ev.sort((a, b) => a.at - b.at);
@@ -39,6 +40,12 @@ function stockState() {
         if (c.state) x.last = { state: c.state, defects: c.defects || [], note: c.note || '', at: e.at, where: `${PHASES[ph].label} · ${s.title}` };
         x.log.push({ at: e.at, text: `${PHASES[ph].label} (${s.title}) : ${q}${c.state ? ', ' + STATES[c.state].label.toLowerCase() : ''}` });
       }
+    } else if (e.type === 'leave') {
+      // Matériel retiré d'une formation en cours : rendu au dépôt, ou gardé avec moi pour autre chose.
+      const x = st.get(e.l.itemId), k = e.s.id + ':' + e.l.itemId, v = seen.get(k) || 0; if (!x) continue;
+      if (e.l.removedWhy === 'box') x.moi = Math.max(0, x.moi - v);
+      seen.set(k, 0);
+      x.log.push({ at: e.at, text: `${e.l.removedWhy === 'box' ? 'Rendu au dépôt' : 'Retiré de la formation, gardé avec moi'} (${e.s.title})` });
     } else if (e.type === 'transfer') {
       const t = e.t, who = t.person || 'Personne non précisée';
       for (const l of t.lines) {
