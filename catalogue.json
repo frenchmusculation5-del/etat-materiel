@@ -754,23 +754,23 @@
     },
     {
       "code": "AIR-COMP-1",
-      "name": "Compresseur d'air portable - n° 1",
+      "name": "Compresseur d'air silencieux 50 l/min - n° 1",
       "cat": "air",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Petit compresseur sans cuve (tête blanche à ailettes, poignée noire), avec régulateur de pression et tuyaux pneumatiques. Rangé dans sa caisse en bois. Modèle à relever sur la plaque."
+      "notes": "Compresseur silencieux lubrifié, à cuve. 230 V monophasé, 0,34 kW, 2,4 A, 2900 tr/min. Débit 50 l/min à vide, 32 l/min à 8 bar. Service intermittent : 15 min de marche puis 15 min d'arrêt. Régulateur avec manomètre 0-10 bar et filtre, purge de cuve, voyant de niveau d'huile. À protéger de la pluie et de l'humidité. Rangé dans sa caisse en bois avec ses tuyaux."
     },
     {
       "code": "AIR-COMP-2",
-      "name": "Compresseur d'air portable - n° 2",
+      "name": "Compresseur d'air silencieux 50 l/min - n° 2",
       "cat": "air",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Petit compresseur sans cuve (tête blanche à ailettes, poignée noire), avec régulateur de pression et tuyaux pneumatiques. Rangé dans sa caisse en bois. Modèle à relever sur la plaque."
+      "notes": "Supposé identique au n° 1, à confirmer. Compresseur silencieux lubrifié, à cuve. 230 V monophasé, 0,34 kW, 2,4 A, 2900 tr/min. Débit 50 l/min à vide, 32 l/min à 8 bar. Service intermittent : 15 min de marche puis 15 min d'arrêt. Régulateur avec manomètre 0-10 bar et filtre, purge de cuve, voyant de niveau d'huile. À protéger de la pluie et de l'humidité."
     }
   ],
   "retirer": [

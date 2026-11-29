@@ -25,7 +25,7 @@ const CATS = {
     'Câble manquant', 'Connecteur endommagé', 'Câble coupé ou dénudé', 'Mauvais type de câble', 'Adaptateur manquant'] },
   air: { label: 'Air comprimé', defects: [
     'Ne démarre pas', 'Ne monte pas en pression', 'Fuite d\'air', 'Tuyau ou raccord manquant', 'Raccord rapide endommagé',
-    'Manomètre HS', 'Régulateur de pression HS', 'Cuve à purger', 'Câble d\'alimentation endommagé', 'Bruit ou vibration anormale'] },
+    'Manomètre HS', 'Régulateur de pression HS', 'Cuve à purger', 'Niveau d\'huile bas ou fuite d\'huile','Câble d\'alimentation endommagé', 'Bruit ou vibration anormale'] },
   autre: { label: 'Autre', defects: ['Élément manquant', 'Endommagé', 'Ne fonctionne pas', 'Incomplet'] }
 };
 const STATES = {
