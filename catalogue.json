@@ -684,83 +684,43 @@
     },
     {
       "code": "IOL-MALLETTE",
-      "name": "Maquette IO-Link EtherNet/IP (Schneider) - n° 1",
+      "name": "Mallette IO-Link EtherNet/IP (Schneider) - n° 1",
       "cat": "maquette",
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Pour automates Schneider. Maître ifm AL1324 DataLine IP67, 4 ports, EtherNet/IP.",
+      "notes": "Pour automates Schneider. Maître ifm AL1324 DataLine IP67, 4 ports, EtherNet/IP. Contenu de la mallette : maître IO-Link, capteur capacitif (ifm KG6000), capteur optique de distance (ifm O5D100), verrine (ifm DV2121).",
       "depot": "Ouest"
     },
     {
       "code": "IOL-EIP-2",
-      "name": "Maquette IO-Link EtherNet/IP (Schneider) - n° 2",
+      "name": "Mallette IO-Link EtherNet/IP (Schneider) - n° 2",
       "cat": "maquette",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Pour automates Schneider. Maître IO-Link EtherNet/IP (référence à confirmer, AL1324 sur la n° 1)."
+      "notes": "Pour automates Schneider. Maître IO-Link EtherNet/IP (référence à confirmer, AL1324 sur la n° 1). Contenu de la mallette : maître IO-Link, capteur capacitif (ifm KG6000), capteur optique de distance (ifm O5D100), verrine (ifm DV2121)."
     },
     {
       "code": "IOL-PN-1",
-      "name": "Maquette IO-Link PROFINET (PN) - n° 1",
+      "name": "Mallette IO-Link PROFINET (PN) - n° 1",
       "cat": "maquette",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Maître IO-Link PROFINET (référence à confirmer)."
+      "notes": "Maître IO-Link PROFINET (référence à confirmer). Contenu de la mallette : maître IO-Link, capteur capacitif (ifm KG6000), capteur optique de distance (ifm O5D100), verrine (ifm DV2121)."
     },
     {
       "code": "IOL-PN-2",
-      "name": "Maquette IO-Link PROFINET (PN) - n° 2",
+      "name": "Mallette IO-Link PROFINET (PN) - n° 2",
       "cat": "maquette",
       "qty": 1,
       "serial": "",
       "location": "",
       "depot": "Ouest",
-      "notes": "Maître IO-Link PROFINET (référence à confirmer)."
-    },
-    {
-      "code": "IOL-AL1304",
-      "name": "Maître IO-Link ifm AL1304",
-      "cat": "reseau",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
-      "depot": "Ouest"
-    },
-    {
-      "code": "IOL-KG6000",
-      "name": "Capteur capacitif ifm KG6000",
-      "cat": "autre",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
-      "depot": "Ouest"
-    },
-    {
-      "code": "IOL-DV2121",
-      "name": "Verrine ifm DV2121",
-      "cat": "autre",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
-      "depot": "Ouest"
-    },
-    {
-      "code": "IOL-O5D100",
-      "name": "Capteur optique de distance ifm O5D100",
-      "cat": "autre",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
-      "depot": "Ouest"
+      "notes": "Maître IO-Link PROFINET (référence à confirmer). Contenu de la mallette : maître IO-Link, capteur capacitif (ifm KG6000), capteur optique de distance (ifm O5D100), verrine (ifm DV2121)."
     },
     {
       "code": "AIR-COMP-1",
@@ -791,6 +751,10 @@
     "AUT-M340-P4",
     "AUT-S7-1200-P3",
     "AUT-S7-1200-P4",
+    "IOL-AL1304",
+    "IOL-DV2121",
+    "IOL-KG6000",
+    "IOL-O5D100",
     "PLATEAU2-E2",
     "PLATEAU2-E3",
     "PLATEAU2-E4"
