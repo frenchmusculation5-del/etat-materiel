@@ -7,7 +7,7 @@ const CATS = {
     'Session ou mot de passe inaccessible', 'Écran défectueux', 'Clavier ou souris défectueux / manquant',
     'Chargeur manquant', 'Sacoche manquante ou abîmée', 'Batterie HS', 'Port USB ou Ethernet HS', 'Pas de réseau / Wi-Fi',
     'Lenteur anormale', 'Mise à jour Windows bloquante', 'Dommage physique'] },
-  automate: { label: 'Automate', defects: [
+  automate: { label: 'Automate', shots: ["l'étiquette du bac", "l'intérieur du bac"], defects: [
     'Ne s\'allume pas / alimentation HS', 'CPU en défaut (LED erreur)', 'Module d\'entrées / sorties HS',
     'Communication impossible (Ethernet / Profinet)', 'Carte mémoire absente ou HS', 'Programme absent ou corrompu',
     'Firmware incompatible', 'Pile de sauvegarde à remplacer', 'Bornier ou connecteur endommagé',
@@ -274,6 +274,19 @@ function getCheck(s, ph, itemId, create) {
   }
   return p.checks[itemId];
 }
+/* Les photos attendues pour un matériel : une seule en général, plusieurs pour certaines catégories. */
+const photosNeeded = cat => (CATS[cat] && CATS[cat].shots) || ['le matériel'];
+/* Nombre de fiches (formations et déposes) qui utilisent une photo : une photo de groupe sert à plusieurs matériels. */
+function photoRefs(id) {
+  let n = 0;
+  for (const s of S.sessions) for (const ph of ALL_PHASES) {
+    const p = s.phases[ph]; if (!p) continue;
+    for (const c of Object.values(p.checks || {})) if ((c.photos || []).includes(id)) n++;
+    for (const a of Object.values(p.shots || {})) if (a.includes(id)) n++;
+  }
+  for (const t of S.transfers) { if ((t.shots || []).includes(id)) n++; for (const l of t.lines) if ((l.photos || []).includes(id)) n++; }
+  return n;
+}
 function checkStatus(s, ph, l) {
   const c = s.phases[ph].checks[l.itemId], ps = s.phases[ph];
   if (lineGone(s, ph, l) && (!c || !c.state)) return { kind: 'done', issues: [], c, given: { n: 0, who: '', label: goneLabel(l) } };
@@ -289,7 +302,8 @@ function checkStatus(s, ph, l) {
   if (!c.state) issues.push('état');
   if ((c.state === 'defaut' || c.state === 'hs') && !c.defects.length && !c.note.trim()) issues.push('défaut à préciser');
   const needPhoto = !!S.settings[PHASES[ph].photoSet];
-  if (needPhoto && c.state !== 'manquant' && !c.photos.length) issues.push('photo');
+  const want = photosNeeded(lineInfo(l).cat).length;
+  if (needPhoto && c.state !== 'manquant' && c.photos.length < want) issues.push(want > 1 ? `photo ${c.photos.length}/${want}` : 'photo');
   return { kind: issues.length ? 'incomplete' : 'done', issues, c };
 }
 function phaseProgress(s, ph) {
@@ -448,14 +462,14 @@ function openCamera(makeLines) {
   });
 }
 /* Ouvre le scanner et renvoie le texte du QR code ou code-barres (ou la saisie manuelle). */
-function openScanner(title) {
+function openScanner(title, opts) {
   return new Promise(resolve => {
     let stream = null, ended = false, timer = null, detector = null;
     const sh = openSheet(`<div class="cam">
       <div class="cam-view"><video playsinline autoplay muted></video><div class="cam-frame"></div></div>
       <p class="cam-msg">${esc(title || 'Placez le code dans le cadre.')}</p>
       <form class="scan-manual"><input id="scan-code" placeholder="Ou saisir le code / n° de série" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">OK</button></form>
-      <div class="cam-bar"><button class="btn" data-c="cancel">Annuler</button></div></div>`, { full: true, onClose: () => finish(null) });
+      <div class="cam-bar"><button class="btn" data-c="cancel">${opts && opts.onCode ? 'Terminé' : 'Annuler'}</button></div></div>`, { full: true, onClose: () => finish(null) });
     const video = $('video', sh), msg = $('.cam-msg', sh);
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
     function finish(r) {
@@ -465,20 +479,32 @@ function openScanner(title) {
       if (r && navigator.vibrate) navigator.vibrate(60);
       closeSheet(sh, true); resolve(r);
     }
+    /* Un code lu : en mode simple on ferme ; à la chaîne on le traite, on affiche le résultat et on continue. */
+    let lastCode = '', lastAt = 0;
+    async function hit(v) {
+      if (!(opts && opts.onCode)) { finish(v); return true; }
+      if (v === lastCode && Date.now() - lastAt < 4000) return false; // la même étiquette est encore dans le cadre
+      lastCode = v; lastAt = Date.now();
+      if (navigator.vibrate) navigator.vibrate(60);
+      const m = await opts.onCode(v);
+      if (m && !ended) msg.textContent = m;
+      lastAt = Date.now();
+      return false;
+    }
     async function tick() {
       if (ended) return;
       try {
         if (video.readyState >= 2 && video.videoWidth) {
           if (detector) {
             const found = await detector.detect(video);
-            if (found.length && found[0].rawValue) return finish(found[0].rawValue.trim());
+            if (found.length && found[0].rawValue && await hit(found[0].rawValue.trim())) return;
           } else if (window.jsQR) {
             const k = Math.min(1, 720 / video.videoWidth);
             cv.width = Math.round(video.videoWidth * k); cv.height = Math.round(video.videoHeight * k);
             ctx.drawImage(video, 0, 0, cv.width, cv.height);
             const d = ctx.getImageData(0, 0, cv.width, cv.height);
             const r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: 'dontInvert' });
-            if (r && r.data) return finish(r.data.trim());
+            if (r && r.data && await hit(r.data.trim())) return;
           }
         }
       } catch (e) { /* image pas encore prête */ }
@@ -505,7 +531,7 @@ function openScanner(title) {
     $('form', sh).addEventListener('submit', e => {
       e.preventDefault();
       const v = $('#scan-code', sh).value.trim();
-      if (v) finish(v);
+      if (v) { hit(v); if (opts && opts.onCode) $('#scan-code', sh).value = ''; }
     });
   });
 }
@@ -1032,59 +1058,119 @@ function openPicker(s) {
   const fixed = new Set(live ? active.map(l => l.itemId) : []);
   // Le matériel gardé d'une semaine sur l'autre : proposé d'un geste pour la formation suivante.
   const mine = typeof stockState === 'function' ? [...stockState().values()].filter(x => x.moi > 0 && !draft.has(x.item.id)) : [];
-  let q = '', onlyDepot = !!s.depot;
+  // L'étape qui recevra les photos prises ici : la première pas encore validée (début, ou prise au box).
+  const phTarget = phasesOf(s).find(ph => s.phases[ph].status !== 'done') || null;
+  const depots = depotList();
+  let q = '', cat = 'all', dep = depots.includes(s.depot) ? s.depot : depots.includes(S.settings.lastDepot) ? S.settings.lastDepot : 'all';
+  const photos = [];     // photos de groupe prises ici : { id, data, items:Set }
+  let cur = null;        // photo en cours d'attribution à la main
+  let saved = false;
   const sh = openSheet(`<div class="pad stack">
     <h2>${live ? 'Matériel en cours de formation' : 'Matériel sorti'}</h2>
-    <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : 'Touchez un matériel pour l\'ajouter, puis réglez la quantité emportée.'}</p>
-    <div class="row"><input class="input grow" id="pick-q" type="search" placeholder="Rechercher"><button class="btn" data-p="scan">${ICON.scan} Scanner</button></div>
-    ${s.depot ? `<label class="check"><input type="checkbox" id="pick-depot" checked><span>Seulement le stock « ${esc(s.depot)} »</span></label>` : ''}
+    <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : 'Choisissez le stock, puis cochez le matériel, scannez-le ou photographiez ses étiquettes.'}</p>
+    <div class="subtabs" id="pick-dep"></div>
+    <div class="actions">
+      <button class="btn" data-p="scan">${ICON.scan} Scanner à la chaîne</button>
+      <button class="btn" data-p="photo">${ICON.cam} Photo du matériel</button>
+    </div>
+    <div id="pick-photo"></div>
+    <input class="input" id="pick-q" type="search" placeholder="Rechercher un nom, un code, un numéro">
+    <div class="filters" id="pick-cat"></div>
     ${mine.length ? `<button class="btn block" data-p="mine">Reprendre tout ce que j'ai déjà avec moi (${mine.length})</button>` : ''}
     <div class="stack tight" id="pick-list"></div>
     <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn primary" data-p="save"></button></div>
-  </div>`);
+  </div>`, { onClose: () => { if (!saved) cleanup(); } });
+  Geo.start(); // les photos prises ici sont marquées comme les autres : date, heure, position
+  /* Abandon : les photos prises pendant ce choix ne servent plus à rien. */
+  async function cleanup() {
+    for (const p of photos) await DB.del('photos', p.id).catch(() => {});
+    render();
+  }
+  const inDep = i => dep === 'all' || (dep === 'sel' ? draft.has(i.id) : (i.depot || '') === dep);
+  const add = (item, qty) => { if (!draft.has(item.id)) draft.set(item.id, qty == null ? item.qty : qty); if (cur) cur.items.add(item.id); };
   const draw = () => {
-    const nq = norm(q);
-    const items = S.items.filter(i => (!onlyDepot || (i.depot || '') === s.depot || draft.has(i.id) || fixed.has(i.id)) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
+    const nq = norm(q), pool = S.items.filter(inDep);
+    const cats = Object.keys(CATS).filter(k => pool.some(i => i.cat === k));
+    if (cat !== 'all' && !cats.includes(cat)) cat = 'all';
+    const tab = (k, label, n) => `<button data-p="dep" data-d="${esc(k)}" class="${dep === k ? 'on' : ''}">${esc(label)} <span class="num">(${n})</span></button>`;
+    $('#pick-dep', sh).innerHTML = tab('all', 'Tous', S.items.length) + depots.map(d => tab(d, d, S.items.filter(i => i.depot === d).length)).join('') + tab('sel', 'Choisis', draft.size);
+    $('#pick-cat', sh).innerHTML = cats.length > 1 ? [['all', 'Tout'], ...cats.map(k => [k, CATS[k].label])].map(([k, l]) => `<button data-p="cat" data-c="${k}" class="${cat === k ? 'on' : ''}">${l}</button>`).join('') : '';
+    $('#pick-photo', sh).innerHTML = cur ? `<div class="banner info stack tight"><div class="row"><img class="thumb" src="${cur.data}" alt="Photo prise"><span class="grow small"><strong>Photo prise.</strong> Cochez les matériels visibles dessus : ${cur.items.size} coché(s). Elle servira de photo de ${phTarget ? PHASES[phTarget].short.toLowerCase() : 'référence'} pour chacun.</span></div>
+        <button class="btn block" data-p="photo-end">J'ai coché tout ce qui est sur la photo</button></div>`
+      : photos.length ? `<p class="muted small">${photos.length} photo(s) prise(s), rattachée(s) à ${new Set(photos.flatMap(p => [...p.items])).size} matériel(s).</p>` : '';
+    const items = pool.filter(i => (cat === 'all' || i.cat === cat) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
       .sort((a, b) => (fixed.has(b.id) - fixed.has(a.id)) || a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
     $('#pick-list', sh).innerHTML = S.items.length ? (items.map(i => {
-      const on = draft.has(i.id), kept = fixed.has(i.id);
+      const on = draft.has(i.id), kept = fixed.has(i.id), shot = photos.some(p => p.items.has(i.id));
       const side = !on ? (kept ? '<span class="chip warn">Sera retiré</span>' : '')
         : kept ? '<span class="chip ok">Dans la formation</span>'
         : `<span class="stepper sm"><button data-p="minus" data-id="${i.id}" aria-label="Moins">−</button><span>${draft.get(i.id)}</span><button data-p="plus" data-id="${i.id}" aria-label="Plus">+</button></span>`;
       return `<div class="pick ${on ? 'on' : ''}">
-        <button class="pick-main" data-p="toggle" data-id="${i.id}"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc(CATS[i.cat].label)} · ${esc(i.code)} · stock ${i.qty}</span></button>
+        <button class="pick-main" data-p="toggle" data-id="${i.id}"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([CATS[i.cat].label, i.code, i.depot ? 'Stock ' + i.depot : '', shot ? 'photo prise' : ''].filter(Boolean).join(' · '))}</span></button>
         ${side}
       </div>`;
-    }).join('') || '<p class="muted">Aucun résultat.</p>')
+    }).join('') || `<p class="muted pad-s">${dep === 'sel' ? 'Rien de choisi pour l\'instant.' : 'Aucun matériel ici.'}</p>`)
       : '<p class="banner info">Aucun matériel enregistré. Ajoutez-en d\'abord dans l\'onglet Matériel.</p>';
     $('[data-p="save"]', sh).textContent = `Enregistrer (${draft.size})`;
   };
   $('#pick-q', sh).addEventListener('input', e => { q = e.target.value; draw(); });
-  sh.addEventListener('change', e => { if (e.target.id === 'pick-depot') { onlyDepot = e.target.checked; draw(); } });
   sh.addEventListener('click', async e => {
     const b = e.target.closest('[data-p]'); if (!b) return;
     const id = b.dataset.id, it = S.items.find(i => i.id === id);
     switch (b.dataset.p) {
+      case 'dep': dep = b.dataset.d; if (dep !== 'all' && dep !== 'sel') { S.settings.lastDepot = dep; save(); } break;
+      case 'cat': cat = b.dataset.c; break;
       case 'toggle': {
         const old = active.find(l => l.itemId === id);
-        if (draft.has(id)) draft.delete(id); else draft.set(id, old ? old.qty : it.qty);
+        if (draft.has(id)) { draft.delete(id); photos.forEach(p => p.items.delete(id)); } else add(it, old ? old.qty : it.qty);
         break;
       }
       case 'minus': draft.get(id) <= 1 ? draft.delete(id) : draft.set(id, draft.get(id) - 1); break;
       case 'plus': draft.set(id, draft.get(id) + 1); break;
       case 'mine':
-        for (const x of mine) if (!draft.has(x.item.id)) draft.set(x.item.id, x.moi);
+        for (const x of mine) add(x.item, x.moi);
         b.remove(); toast(`${mine.length} matériel(s) repris de ce que vous avez avec vous.`);
         break;
       case 'scan': {
-        const code = await openScanner('Scannez le matériel à ajouter');
-        if (!code) return;
-        const f = findByCode(code);
-        if (!f) return toast(`Code inconnu : ${code}`);
-        if (!draft.has(f.id)) draft.set(f.id, f.qty);
-        toast(`Ajouté : ${f.name}`);
+        // Scan à la chaîne : chaque étiquette lue ajoute son matériel, le scanner reste ouvert.
+        let n = 0;
+        await openScanner('Passez les étiquettes une à une devant la caméra.', { onCode: async code => {
+          let f = findByCode(code);
+          if (!f) {
+            const pick = await pickItemFor(code, S.items.filter(i => dep === 'all' || dep === 'sel' || (i.depot || '') === dep), 'Touchez le matériel sur lequel cette étiquette est collée : elle sera reconnue toute seule ensuite.');
+            if (!pick) return 'Étiquette ignorée. Passez la suivante.';
+            linkCode(pick, code); f = pick;
+          }
+          const was = draft.has(f.id); add(f); if (!was) n++;
+          draw();
+          return `${was ? 'Déjà dans la liste' : 'Ajouté'} : ${f.name} (${draft.size} au total)`;
+        } });
+        if (n) toast(`${n} matériel(s) ajouté(s) au scan.`);
         break;
       }
+      case 'photo': {
+        const shot = await openCamera((at, geo, kind) => [
+          fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
+          geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
+          (phTarget ? phasePlace(s, phTarget) : placeOf(s)) || 'Lieu non renseigné',
+          `Matériel sorti - ${s.title}`
+        ]);
+        if (!shot) return;
+        const pid = uid(), p = { id: pid, data: shot.data, items: new Set() };
+        try { await DB.put('photos', pid, Object.assign({ id: pid, sid: s.id, ph: phTarget || '', group: true }, shot)); }
+        catch (err) { return toast('Photo non enregistrée : le stockage du téléphone est plein.'); }
+        photos.push(p);
+        // Avec la clé d'analyse, l'IA lit les étiquettes et propose les matériels ; sinon on les coche à la main.
+        const pool = S.items.filter(i => dep === 'all' || dep === 'sel' || (i.depot || '') === dep);
+        const res = typeof aiIdentify === 'function' ? await aiIdentify(shot.data, pool) : 'manual';
+        if (res === 'manual') { cur = p; toast('Cochez maintenant les matériels visibles sur la photo.', 4500); }
+        else if (res && res.length) { for (const iid of res) { const item = S.items.find(i => i.id === iid); if (item) { add(item); p.items.add(iid); } } toast(`${res.length} matériel(s) ajouté(s) depuis la photo.`); }
+        else { cur = p; } // rien de validé : on peut encore cocher à la main
+        break;
+      }
+      case 'photo-end':
+        if (cur && !cur.items.size) { await DB.del('photos', cur.id).catch(() => {}); photos.splice(photos.indexOf(cur), 1); }
+        cur = null; break;
       case 'save': {
         const now = Date.now(), leaving = active.filter(l => !draft.has(l.itemId));
         let why = '';
@@ -1105,10 +1191,19 @@ function openPicker(s) {
           if (item) next.push(Object.assign(makeLine(item, qty), live ? { addedAt: now } : {}));
         }
         s.lines = next;
+        if (!s.depot && depots.includes(dep)) s.depot = dep;
         // Les quantités prévues ont pu changer : on réaligne les contrôles de départ non encore saisis.
         for (const ph of ['prise', 'debut']) for (const l of s.lines) { const c = s.phases[ph].checks[l.itemId]; if (c && !c.at) c.qty = expectedQty(s, ph, l); }
-        save(); closeSheet(sh, true); render();
-        if (live) toast('Liste mise à jour : le stock et les étapes suivantes en tiennent compte.', 4000);
+        // D'une pierre deux coups : la photo de groupe devient la photo de l'étape pour chaque matériel qu'elle montre.
+        let linked = 0;
+        for (const p of photos) {
+          const ids = phTarget ? [...p.items].filter(iid => draft.has(iid)) : [];
+          if (!ids.length) { await DB.del('photos', p.id).catch(() => {}); continue; }
+          for (const iid of ids) { const c = getCheck(s, phTarget, iid, true); if (!c.photos.includes(p.id)) { c.photos.push(p.id); linked++; } }
+        }
+        saved = true; save(); closeSheet(sh, true); render();
+        if (linked) toast(`Liste enregistrée. La photo sert déjà de photo de ${PHASES[phTarget].short.toLowerCase()} pour ${linked} matériel(s).`, 5000);
+        else if (live) toast('Liste mise à jour : le stock et les étapes suivantes en tiennent compte.', 4000);
         return;
       }
     }
@@ -1146,7 +1241,7 @@ function openCheck(s, ph, startId) {
     const known = CATS[info.cat] ? CATS[info.cat].defects : CATS.autre.defects;
     const tags = [...known, ...c.defects.filter(d => !known.includes(d))];
     const showDefects = c.state === 'defaut' || c.state === 'hs';
-    const st = checkStatus(s, ph, l), nxt = nextId(), g = givenInfo(s, ph, itemId);
+    const st = checkStatus(s, ph, l), nxt = nextId(), g = givenInfo(s, ph, itemId), want = photosNeeded(info.cat);
     const pos = s.lines.findIndex(x => x.itemId === itemId) + 1;
     const expWord = pv ? PHASES[pv].short.toLowerCase() : 'prévu';
     body.innerHTML = `
@@ -1188,9 +1283,10 @@ function openCheck(s, ph, startId) {
       <label class="field"><span>Commentaire</span><textarea id="ck-note" placeholder="Précisions utiles pour le responsable" ${dis}>${esc(c.note)}</textarea></label>
 
       <div class="stack tight">
-        <span class="label">Photos (${c.photos.length})</span>
+        <span class="label">Photos (${c.photos.length}${want.length > 1 ? ' / ' + want.length : ''})</span>
+        ${want.length > 1 ? `<p class="muted small">${want.length} photos demandées : ${esc(want.join(', puis '))}.</p>` : ''}
         ${c.photos.length ? `<div class="thumbs">${c.photos.map(id => `<button data-k="view" data-v="${id}" aria-label="Voir la photo"><img data-photo="${id}" alt="Photo du matériel"></button>`).join('')}</div>` : ''}
-        ${ro ? '' : `<button class="btn ${!c.photos.length && S.settings[PHASES[ph].photoSet] && c.state !== 'manquant' ? 'primary' : ''} block" data-k="photo">${ICON.cam} ${c.photos.length ? 'Ajouter une photo' : 'Prendre une photo'}</button>`}
+        ${ro ? '' : `<button class="btn ${c.photos.length < want.length && S.settings[PHASES[ph].photoSet] && c.state !== 'manquant' ? 'primary' : ''} block" data-k="photo">${ICON.cam} ${c.photos.length < want.length ? esc('Photographier ' + want[c.photos.length]) : 'Ajouter une photo'}</button>`}
         ${ro ? '' : `<button class="btn ai block" data-k="ai">${ICON.eye} Détecter les défauts visibles</button>
           <p class="muted small center">${c.photos.length ? 'L\'IA examine les photos de cette fiche et propose les défauts ; vous validez.' : 'Photographiez le matériel en entier : l\'IA propose les défauts visibles, vous validez.'}</p>`}
         ${c.ai ? `<p class="small muted center">Analyse du ${fmtDT(c.ai.at)} : ${c.ai.accepted.length} défaut(s) validé(s) sur ${c.ai.proposed.length} proposé(s).</p>` : ''}
@@ -1207,12 +1303,12 @@ function openCheck(s, ph, startId) {
   };
   /* Prend une photo marquée (date, GPS, lieu) et la range sur la fiche en cours. */
   const takePhoto = async () => {
-    const forId = itemId, forCheck = c, forName = info.name;
+    const forId = itemId, forCheck = c, forName = info.name, part = photosNeeded(info.cat).length > 1 ? photosNeeded(info.cat)[c.photos.length] : '';
     const shot = await openCamera((at, geo, kind) => [
       fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
       geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
       phasePlace(s, ph) || 'Lieu non renseigné',
-      `${forName} - ${PHASES[ph].short} - ${s.title}`
+      `${forName}${part ? ' (' + part + ')' : ''} - ${PHASES[ph].short} - ${s.title}`
     ]);
     if (!shot) return false;
     const id = uid();
@@ -1290,7 +1386,7 @@ function openPhoto(id, onDelete) {
   sh.addEventListener('click', async e => {
     if (!e.target.closest('[data-v="del"]')) return;
     if (!(await confirmBox('Supprimer cette photo ?', 'Supprimer', true))) return;
-    await DB.del('photos', id).catch(() => {}); photoCache.delete(id);
+    if (photoRefs(id) <= 1) { await DB.del('photos', id).catch(() => {}); photoCache.delete(id); }
     closeSheet(sh, true); onDelete();
   });
 }

@@ -119,11 +119,21 @@ async function aiAnalyse({ s, ph, c, info, before }, signal) {
     'Relève les défauts visibles sur les photos à inspecter.'
   ].filter(Boolean).join('\n') });
 
+  const { out, model } = await aiRequest(key, AI.SYSTEM, content, AI.SCHEMA, signal);
+  out.defauts = Array.isArray(out.defauts) ? out.defauts.filter(d => d && d.libelle) : [];
+  // Un libellé qui ne diffère de la liste que par la casse ou la ponctuation est ramené au libellé de la liste.
+  const flat = t => norm(t).replace(/[^a-z0-9àâäçéèêëîïôöùûü]+/g, ' ').trim();
+  for (const d of out.defauts) { const k = known.find(x => flat(x) === flat(d.libelle)); if (k) d.libelle = k; }
+  return { out, model, photos: shots.length, withRef: !!ref };
+}
+
+/* Un appel à l'API : envoie la demande, vérifie la réponse et renvoie le JSON demandé. */
+async function aiRequest(key, system, content, schema, signal) {
   const { Anthropic, client } = await AI.client(key);
   const params = {
-    model: AI.MODEL, max_tokens: 16000, system: AI.SYSTEM,
+    model: AI.MODEL, max_tokens: 16000, system,
     messages: [{ role: 'user', content }],
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: AI.SCHEMA } }
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema } }
   };
   let msg;
   try {
@@ -138,16 +148,109 @@ async function aiAnalyse({ s, ph, c, info, before }, signal) {
     if (signal && signal.aborted) throw Object.assign(new Error('annulé'), { aborted: true });
     throw aiFail(aiErrorText(e, Anthropic));
   }
-  if (msg.stop_reason === 'refusal') throw aiFail('Le service a refusé d\'analyser ces photos. Reprenez une photo du matériel seul.');
+  if (msg.stop_reason === 'refusal') throw aiFail('Le service a refusé d\'analyser cette photo. Reprenez-la en cadrant seulement le matériel.');
   if (msg.stop_reason === 'max_tokens') throw aiFail('Réponse incomplète. Réessayez avec moins de photos.');
   const block = (msg.content || []).find(b => b.type === 'text');
-  let out;
-  try { out = JSON.parse(block.text); } catch (e) { throw aiFail('Réponse illisible. Réessayez.'); }
-  out.defauts = Array.isArray(out.defauts) ? out.defauts.filter(d => d && d.libelle) : [];
-  // Un libellé qui ne diffère de la liste que par la casse ou la ponctuation est ramené au libellé de la liste.
-  const flat = t => norm(t).replace(/[^a-z0-9àâäçéèêëîïôöùûü]+/g, ' ').trim();
-  for (const d of out.defauts) { const k = known.find(x => flat(x) === flat(d.libelle)); if (k) d.libelle = k; }
-  return { out, model: msg.model || AI.MODEL, photos: shots.length, withRef: !!ref };
+  try { return { out: JSON.parse(block.text), model: msg.model || AI.MODEL }; }
+  catch (e) { throw aiFail('Réponse illisible. Réessayez.'); }
+}
+
+/* ================= Reconnaître le matériel sur une photo d'étiquettes ================= */
+AI.ID_SCHEMA = {
+  type: 'object',
+  properties: {
+    trouves: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          code: { type: 'string', description: 'Le code de la liste, recopié à l\'identique' },
+          lu: { type: 'string', description: 'Le texte lu sur la photo qui justifie ce choix' },
+          confiance: { type: 'string', enum: ['elevee', 'moyenne', 'faible'] }
+        },
+        required: ['code', 'lu', 'confiance'],
+        additionalProperties: false
+      }
+    },
+    non_reconnus: { type: 'array', items: { type: 'string' }, description: 'Textes d\'étiquettes lus mais qui ne correspondent à aucun matériel de la liste' }
+  },
+  required: ['trouves', 'non_reconnus'],
+  additionalProperties: false
+};
+AI.ID_SYSTEM = `Tu aides un formateur en automatisme à préparer le matériel d'une formation. Il photographie des bacs, des mallettes ou des maquettes ; chacun porte une étiquette (nom, numéro de poste, référence de CPU, numéro d'inventaire, numéro de plateau).
+
+On te donne la photo et la liste de son matériel, une ligne par matériel : code | désignation | numéro. Ton travail : dire quels matériels de la liste sont visibles sur la photo, d'après ce qui est écrit dessus.
+
+Règles :
+- Lis les étiquettes telles qu'elles sont écrites. Exemple : « API SIEMENS S7-1200 / 1 x CPU 1214C (V3.0) / Poste 2 » correspond à la ligne dont la désignation est le S7-1200 du poste 2.
+- Le numéro de poste, le numéro de plateau et le numéro d'inventaire départagent deux matériels du même modèle. Si ce numéro est illisible ou caché, ne choisis pas au hasard : mets le texte lu dans « non_reconnus ».
+- Ne renvoie que des codes présents dans la liste, recopiés à l'identique. N'en invente jamais.
+- Un même matériel n'apparaît qu'une fois dans « trouves », même si son étiquette est visible deux fois.
+- Une étiquette lisible qui ne correspond à rien dans la liste va dans « non_reconnus ».
+- Si la photo ne montre aucune étiquette lisible, renvoie deux listes vides.`;
+
+async function aiIdentifyRun(dataUrl, pool, signal) {
+  const key = await AI.getKey(), img = aiB64(dataUrl);
+  if (!img) throw aiFail('Photo illisible.');
+  const list = pool.map(i => `${i.code} | ${i.name} | ${i.serial || '-'}`).join('\n');
+  const content = [
+    { type: 'image', source: { type: 'base64', media_type: img.media_type, data: img.data } },
+    { type: 'text', text: `Liste du matériel (code | désignation | numéro) :\n${list}\n\nQuels matériels de cette liste voit-on sur la photo ?` }
+  ];
+  const { out } = await aiRequest(key, AI.ID_SYSTEM, content, AI.ID_SCHEMA, signal);
+  const seen = new Set(), found = [];
+  for (const f of Array.isArray(out.trouves) ? out.trouves : []) {
+    const it = pool.find(i => norm(i.code) === norm(f.code));
+    if (it && !seen.has(it.id)) { seen.add(it.id); found.push({ item: it, lu: f.lu || '', confiance: f.confiance }); }
+  }
+  return { found, unknown: Array.isArray(out.non_reconnus) ? out.non_reconnus.filter(Boolean) : [] };
+}
+
+/* Photo d'étiquettes -> matériels reconnus, à valider.
+   Renvoie la liste des identifiants validés, [] si rien n'est retenu, ou 'manual' quand l'analyse n'est pas possible
+   (pas de clé, pas de réseau, erreur) : on coche alors à la main. */
+async function aiIdentify(dataUrl, pool) {
+  if (!navigator.onLine || !(await AI.getKey())) return 'manual';
+  const ctrl = new AbortController();
+  let stopped = false;
+  const wait = openSheet(`<div class="pad stack center">
+    <div class="spinner" aria-hidden="true"></div>
+    <h2>Lecture des étiquettes…</h2>
+    <p class="muted small">Recherche du matériel visible sur la photo. Comptez 10 à 40 secondes.</p>
+    <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Cocher à la main</button></div>
+  </div>`, { onClose: () => { stopped = true; ctrl.abort(); } });
+  let res;
+  try { res = await aiIdentifyRun(dataUrl, pool, ctrl.signal); }
+  catch (e) { closeSheet(wait, true); if (!e.aborted && !stopped) toast((e.userText || 'La lecture n\'a pas abouti.') + ' Cochez le matériel à la main.', 6000); return 'manual'; }
+  closeSheet(wait, true);
+  return new Promise(resolve => {
+    const picked = new Set(res.found.filter(f => f.confiance !== 'faible').map(f => f.item.id));
+    let answered = false;
+    const sh = openSheet('<div class="pad stack" id="aid-body"></div>', { onClose: () => { if (!answered) resolve('manual'); } });
+    const body = $('#aid-body', sh);
+    const draw = () => {
+      body.innerHTML = `
+        <div class="row between"><span class="chip info">Proposition de l'IA</span><span class="muted small">à valider</span></div>
+        <h2>${res.found.length ? `${res.found.length} matériel(s) reconnu(s)` : 'Aucun matériel reconnu'}</h2>
+        <img class="ref-photo" src="${dataUrl}" alt="Photo prise">
+        ${res.found.length ? `<div class="stack tight"><span class="label">Cochez ceux qui sont bien sur la photo</span>
+          ${res.found.map(f => `<label class="finding ${picked.has(f.item.id) ? 'on' : ''}">
+            <input type="checkbox" data-i="${f.item.id}" ${picked.has(f.item.id) ? 'checked' : ''}>
+            <span class="grow"><strong>${esc(f.item.name)}</strong><br><span class="muted small">Lu : ${esc(f.lu)}</span></span>
+            <span class="chip ${aiConfCls[f.confiance] === 'bad' ? 'ok' : aiConfCls[f.confiance] || 'todo'}">${aiConfLabel[f.confiance] || ''}</span>
+          </label>`).join('')}</div>` : '<p class="muted small">Aucune étiquette n\'a pu être rattachée à votre liste. Vous pouvez cocher le matériel à la main.</p>'}
+        ${res.unknown.length ? `<div class="banner info small"><strong>Étiquettes lues mais absentes de la liste :</strong> ${esc(res.unknown.join(' ; '))}</div>` : ''}
+        <p class="muted small">Cette photo servira aussi de photo d'étape pour chaque matériel validé.</p>
+        <div class="sheet-foot"><button class="btn ghost" data-a="manual">Cocher à la main</button>${res.found.length ? `<button class="btn primary" data-a="ok">Valider (${picked.size})</button>` : ''}</div>`;
+    };
+    body.addEventListener('change', e => { const i = e.target.dataset && e.target.dataset.i; if (!i) return; e.target.checked ? picked.add(i) : picked.delete(i); draw(); });
+    body.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return;
+      answered = true; closeSheet(sh, true);
+      resolve(b.dataset.a === 'ok' && picked.size ? [...picked] : 'manual');
+    });
+    draw();
+  });
 }
 
 /* Lance l'analyse depuis la fiche d'un matériel, puis fait valider les défauts proposés.
