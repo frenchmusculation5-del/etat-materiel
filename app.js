@@ -1006,12 +1006,15 @@ function openPicker(s) {
   const active = s.lines.filter(l => !l.removedAt);
   const draft = new Map(active.map(l => [l.itemId, l.qty]));
   const fixed = new Set(live ? active.map(l => l.itemId) : []);
+  // Le matériel gardé d'une semaine sur l'autre : proposé d'un geste pour la formation suivante.
+  const mine = typeof stockState === 'function' ? [...stockState().values()].filter(x => x.moi > 0 && !draft.has(x.item.id)) : [];
   let q = '', onlyDepot = !!s.depot;
   const sh = openSheet(`<div class="pad stack">
     <h2>${live ? 'Matériel en cours de formation' : 'Matériel sorti'}</h2>
     <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : 'Touchez un matériel pour l\'ajouter, puis réglez la quantité emportée.'}</p>
     <div class="row"><input class="input grow" id="pick-q" type="search" placeholder="Rechercher"><button class="btn" data-p="scan">${ICON.scan} Scanner</button></div>
     ${s.depot ? `<label class="check"><input type="checkbox" id="pick-depot" checked><span>Seulement le stock « ${esc(s.depot)} »</span></label>` : ''}
+    ${mine.length ? `<button class="btn block" data-p="mine">Reprendre tout ce que j'ai déjà avec moi (${mine.length})</button>` : ''}
     <div class="stack tight" id="pick-list"></div>
     <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn primary" data-p="save"></button></div>
   </div>`);
@@ -1045,6 +1048,10 @@ function openPicker(s) {
       }
       case 'minus': draft.get(id) <= 1 ? draft.delete(id) : draft.set(id, draft.get(id) - 1); break;
       case 'plus': draft.set(id, draft.get(id) + 1); break;
+      case 'mine':
+        for (const x of mine) if (!draft.has(x.item.id)) draft.set(x.item.id, x.moi);
+        b.remove(); toast(`${mine.length} matériel(s) repris de ce que vous avez avec vous.`);
+        break;
       case 'scan': {
         const code = await openScanner('Scannez le matériel à ajouter');
         if (!code) return;
