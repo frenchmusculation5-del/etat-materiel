@@ -152,7 +152,10 @@ const ALL_PHASES = ['prise', 'debut', 'fin', 'depose'];
 /* La prise et la dépose au box sont deux options indépendantes : on peut garder le matériel d'une semaine sur l'autre. */
 const phasesOf = s => ALL_PHASES.filter(ph => ph === 'prise' ? s.prise : ph === 'depose' ? s.depose : true);
 /* Une option se change tant que son étape n'a pas commencé (et, pour la prise, tant que le début non plus). */
-const canToggle = (s, ph) => s.phases[ph].status === 'todo' && (ph !== 'prise' || s.phases.debut.status === 'todo');
+/* Une étape est « vide » tant que rien n'y a été saisi : ni état, ni photo. L'avoir simplement ouverte ne compte pas. */
+const phaseEmpty = p => !Object.values(p.checks || {}).some(c => c.state || c.at || (c.photos && c.photos.length)) && !Object.values(p.shots || {}).some(a => a.length);
+const canToggle = (s, ph) => s.phases[ph].status !== 'done' && phaseEmpty(s.phases[ph])
+  && (ph !== 'prise' || (s.phases.debut.status !== 'done' && phaseEmpty(s.phases.debut)));
 const usesBox = s => !!(s.prise || s.depose);
 const prevPhase = (s, ph) => { const a = phasesOf(s), i = a.indexOf(ph); return i > 0 ? a[i - 1] : null; };
 const nextPhase = (s, ph) => { const a = phasesOf(s), i = a.indexOf(ph); return i >= 0 && i < a.length - 1 ? a[i + 1] : null; };
@@ -616,8 +619,9 @@ function viewSession(s) {
     const label = p.status === 'done' ? 'Consulter' : p.status === 'open' ? `Continuer (${pr.done}/${pr.total})` : 'Commencer';
     const bar = p.status === 'open' && pr.total ? `<div class="progress slim"><i style="width:${Math.round(pr.done / pr.total * 100)}%"></i></div>` : '';
     // La prise et la dépose se retirent d'un geste tant qu'elles n'ont pas commencé.
-    const skip = (ph === 'prise' || ph === 'depose') && canToggle(s, ph)
-      ? `<button class="btn ghost small block" data-act="phase-skip" data-ph="${ph}">${ph === 'prise' ? 'J\'ai déjà le matériel : pas de prise au box' : 'Je garde le matériel : pas de dépose au box'}</button>` : '';
+    const started = ph === 'depose' && p.status !== 'done' && !canToggle(s, ph); // dépose entamée : annulable en cas d'imprévu
+    const skip = (ph === 'prise' || ph === 'depose') && (canToggle(s, ph) || started)
+      ? `<button class="btn ghost small block" data-act="phase-skip" data-ph="${ph}">${ph === 'prise' ? 'J\'ai déjà le matériel : pas de prise au box' : started ? 'Changement de planning : annuler cette dépose, je garde le matériel' : 'Je garde le matériel : pas de dépose au box'}</button>` : '';
     return step(i + 2, `${p.status === 'done' ? 'done' : ''} ${locked ? 'locked' : ''} ${isCur ? 'current' : ''}`, PHASES[ph].title, hint,
       (locked ? '' : bar + `<a class="btn ${isCur ? 'primary' : ''} block" href="#/f/${s.id}/${ph}">${label}</a>`) + skip);
   }).join('');
@@ -987,6 +991,26 @@ const FORMS = {
 };
 
 /* ================= Sélection du matériel d'une formation ================= */
+/* Après la fin de formation : le matériel repart au box, ou reste avec le formateur pour la suite. */
+function askAfterFin(s) {
+  hideToast();
+  const sh = openSheet(`<div class="pad stack">
+    <h2>Fin de formation validée</h2>
+    <p class="muted small">Que devient le matériel ? Vous pourrez encore changer d'avis tant que la dépose n'est pas commencée.</p>
+    <button class="btn primary block" data-k="drop">Je le dépose au box</button>
+    <button class="btn block" data-k="keep">Je le garde pour la semaine suivante</button>
+    <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Je ne sais pas encore</button></div>
+  </div>`);
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    closeSheet(sh, true);
+    if (b.dataset.k === 'keep' && canToggle(s, 'depose')) {
+      s.depose = false; Object.assign(s.phases.depose, { status: 'todo', startedAt: null }); save(); render();
+      toast('Formation clôturée sans dépose : le matériel reste avec vous. En cas de changement, « Ajouter une dépose au box » la remet.', 6000);
+    } else toast('L\'étape « Dépose au box » vous attend sur cette formation.', 4000);
+  });
+}
+
 /* Où va le matériel qu'on retire d'une formation déjà commencée. Renvoie 'box', 'keep' ou '' (annulé). */
 function askRemoval(n) {
   return new Promise(res => {
@@ -1387,10 +1411,19 @@ const ACT = {
     linkCode(pick, code); getCheck(s, ph, pick.id, true).scannedAt = Date.now(); save(); render(); openCheck(s, ph, pick.id);
   },
   'phase-filter'(el) { phaseFilter = el.dataset.f; render(); },
-  'phase-skip'(el) {
-    const s = R.s, ph = el.dataset.ph; if (!canToggle(s, ph)) return;
-    s[ph] = false; save(); render();
-    toast(ph === 'prise' ? 'Prise au box retirée de cette formation.' : 'Dépose au box retirée : matériel conservé.', 3500);
+  async 'phase-skip'(el) {
+    const s = R.s, ph = el.dataset.ph, p = s.phases[ph];
+    if (p.status === 'done') return;
+    if (!canToggle(s, ph)) {
+      // Dépose déjà commencée, puis changement de planning : on peut l'annuler, en effaçant ce qui y a été saisi.
+      if (ph !== 'depose') return;
+      if (!(await confirmBox('Annuler la dépose commencée ? Les contrôles et les photos déjà saisis pour cette dépose seront effacés. Vous pourrez la refaire plus tard.', 'Annuler la dépose', true))) return;
+      for (const c of Object.values(p.checks)) for (const id of c.photos || []) await DB.del('photos', id).catch(() => {});
+      for (const a of Object.values(p.shots || {})) for (const id of a) await DB.del('photos', id).catch(() => {});
+      s.phases[ph] = newPhase();
+    }
+    s[ph] = false; Object.assign(s.phases[ph], { status: 'todo', startedAt: null }); save(); render();
+    toast(ph === 'prise' ? 'Prise au box retirée. Vous pouvez la remettre avec « Ajouter une prise au box ».' : 'Dépose retirée : matériel conservé. Vous pouvez la remettre avec « Ajouter une dépose au box ».', 5000);
   },
   'phase-add'(el) {
     const s = R.s, ph = el.dataset.ph; if (!canToggle(s, ph)) return;
@@ -1448,6 +1481,8 @@ const ACT = {
     const nx = nextPhase(s, ph);
     toast(nx ? `${PHASES[ph].label} : validé. Étape suivante : ${PHASES[nx].label.toLowerCase()}.` : 'Dernière étape validée. Le rapport PDF est prêt à générer.', 4500);
     location.hash = '#/f/' + s.id;
+    // Fin de formation validée : c'est souvent là qu'on sait enfin si le matériel repart au box ou reste avec soi.
+    if (ph === 'fin' && s.depose && canToggle(s, 'depose')) setTimeout(() => { if (R.name === 'session' && R.s === s) askAfterFin(s); }, 500);
   },
   async 'phase-reopen'() {
     const s = R.s, ph = R.ph, nx = nextPhase(s, ph);
