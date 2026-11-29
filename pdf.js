@@ -154,11 +154,18 @@ async function buildReport(s, scope) {
     txt(label, xRight - w / 2, yy + 0.2, { size: 7.5, style: 'bold', color: C[tone], align: 'center' });
   };
   /* Grille de photos, 3 par ligne, chacune avec sa légende, sa date et sa position. */
-  const cw = (CW - 8) / 3, ch = cw * 0.75;
+  const cw = (CW - 8) / 3;
   const photoGrid = async shots => {
-    let col = 0;
+    // Les photos prises au téléphone sont souvent en hauteur : la case s'adapte pour qu'elles restent lisibles.
+    const recs = []; let tall = false;
     for (const sh of shots) {
-      const rec = await DB.get('photos', sh.id).catch(() => null);
+      const rec = await DB.get('photos', sh.id).catch(() => null); recs.push(rec);
+      try { const pr = doc.getImageProperties(rec.data); if (pr.height > pr.width * 1.1) tall = true; } catch (e) { /* photo illisible */ }
+    }
+    const ch = cw * (tall ? 1.3 : 0.75);
+    let col = 0;
+    for (const [i, sh] of shots.entries()) {
+      const rec = recs[i];
       if (col === 0) ensure(ch + 12);
       const x = M + col * (cw + 4);
       doc.setFillColor(...C.SOFT); doc.rect(x, y, cw, ch, 'F');

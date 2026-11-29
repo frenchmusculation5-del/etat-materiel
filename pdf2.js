@@ -62,11 +62,18 @@ function pdfKit() {
     for (const ln of doc.splitTextToSize(T(text), CW)) { k.ensure(6); k.txt(ln, M, k.y + 1, { size, color }); k.y += size * 0.48; }
     k.y += 4;
   };
-  const cw = (CW - 8) / 3, ch = cw * 0.75;
+  const cw = (CW - 8) / 3;
   k.photoGrid = async shots => {
-    let col = 0;
+    // Les photos prises au téléphone sont souvent en hauteur : la case s'adapte pour qu'elles restent lisibles.
+    const recs = []; let tall = false;
     for (const sh of shots) {
-      const rec = await DB.get('photos', sh.id).catch(() => null);
+      const rec = await DB.get('photos', sh.id).catch(() => null); recs.push(rec);
+      try { const pr = doc.getImageProperties(rec.data); if (pr.height > pr.width * 1.1) tall = true; } catch (e) { /* photo illisible */ }
+    }
+    const ch = cw * (tall ? 1.3 : 0.75);
+    let col = 0;
+    for (const [i, sh] of shots.entries()) {
+      const rec = recs[i];
       if (col === 0) k.ensure(ch + 12);
       const x = M + col * (cw + 4);
       doc.setFillColor(...C.SOFT); doc.rect(x, k.y, cw, ch, 'F');
