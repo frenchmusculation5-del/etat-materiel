@@ -398,3 +398,5 @@ button.tile.on { border-color: var(--brand); background: var(--brand-soft); }
 #bar-set:active { background: rgba(255, 255, 255, .16); }
 #bar-set svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .steps .step .list { box-shadow: none; }
+
+.item.is-given { box-shadow: inset 4px 0 0 var(--brand); opacity: .8; }

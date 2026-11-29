@@ -23,6 +23,7 @@ function stockState() {
   for (const m of S.moves) ev.push({ at: m.at || 0, type: 'adjust', m });
   ev.sort((a, b) => a.at - b.at);
   const seen = new Map(); // dernière quantité constatée, par formation et par matériel
+  const cut = new Map();  // ce qu'une remise à un collègue a retiré de ce suivi
   for (const e of ev) {
     if (e.type === 'phase') {
       const { s, ph } = e;
@@ -44,6 +45,11 @@ function stockState() {
         const x = st.get(l.itemId); if (!x) continue;
         if (t.dir === 'out') { x.moi = Math.max(0, x.moi - l.qty); x.lent.set(who, (x.lent.get(who) || 0) + l.qty); }
         else { const left = (x.lent.get(who) || 0) - l.qty; left > 0 ? x.lent.set(who, left) : x.lent.delete(who); x.moi += l.qty; }
+        for (const [k, v] of seen) {
+          if (!k.endsWith(':' + l.itemId)) continue;
+          if (t.dir === 'out') { const c = Math.min(v, l.qty); seen.set(k, v - c); cut.set(k, (cut.get(k) || 0) + c); }
+          else { const back = Math.min(cut.get(k) || 0, l.qty); seen.set(k, v + back); cut.set(k, (cut.get(k) || 0) - back); }
+        }
         if (l.state) x.last = { state: l.state, defects: l.defects || [], note: l.note || '', at: e.at, where: `${trVerb(t)} ${who}` };
         x.log.push({ at: e.at, text: `${t.dir === 'out' ? 'Déposé chez' : 'Reçu de'} ${who} : ${l.qty}` });
       }
@@ -617,7 +623,9 @@ Object.assign(ACT, {
     const bad = t.lines.filter(l => trIssues(l).length);
     if (bad.length) return toast(`${bad.length} matériel(s) à compléter : touchez-les dans la liste.`, 4500);
     const n = t.lines.reduce((a, l) => a + l.qty, 0), res = t.lines.filter(l => l.state !== 'ok').length;
-    const recap = `<div class="banner ${res ? 'warn' : 'ok'}">${t.lines.length} matériel(s), ${n} pièce(s)${res ? `, dont ${res} avec réserve` : ', tout conforme'}.</div>`;
+    const liveNow = t.dir === 'out' ? liveSessionsWith(t.lines.map(l => l.itemId)) : [];
+    const recap = `<div class="banner ${res ? 'warn' : 'ok'}">${t.lines.length} matériel(s), ${n} pièce(s)${res ? `, dont ${res} avec réserve` : ', tout conforme'}.</div>`
+      + (liveNow.length ? `<div class="banner info small">Ce matériel sera retiré de votre stock et de la formation en cours « ${esc(liveNow[0].title)} » : il ne vous sera plus demandé à la fin.</div>` : '');
     const me = await openSignature(t.dir === 'out' ? 'Votre signature (vous remettez)' : 'Votre signature (vous recevez)', recap, S.settings.trainer);
     if (!me) return;
     let other = null;
@@ -626,7 +634,8 @@ Object.assign(ACT, {
     }
     Object.assign(t, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), sigMe: me, sigOther: other });
     save(); buzz(40); render();
-    toast(`${t.dir === 'out' ? 'Dépose' : 'Réception'} validée : le stock est à jour.`, 3500);
+    const live = t.dir === 'out' ? liveSessionsWith(t.lines.map(l => l.itemId)) : [];
+    toast(live.length ? `Dépose validée : matériel retiré de votre stock et de la formation en cours « ${live[0].title} ».` : `${t.dir === 'out' ? 'Dépose' : 'Réception'} validée : le stock est à jour.`, 5000);
     if (typeof makeTransferPdf === 'function') makeTransferPdf(t);
   },
   async 'tr-reopen'() {

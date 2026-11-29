@@ -235,10 +235,29 @@ const safePhoto = p => /^photos\/[\w.-]+\.(jpe?g|png|webp)$/i.test(String(p || '
 const refPhoto = (p, cls = 'ref-photo') => safePhoto(p) ? `<img class="${cls}" src="${esc(p)}" alt="Photo de référence" onerror="this.hidden=true">` : '';
 /* Quantité attendue à une étape : celle constatée à l'étape précédente, à défaut celle prévue. */
 function expectedQty(s, ph, l) {
-  const a = phasesOf(s);
-  for (let i = a.indexOf(ph) - 1; i >= 0; i--) { const c = s.phases[a[i]].checks[l.itemId]; if (c && c.qty != null) return c.qty; }
-  return l.qty;
+  const a = phasesOf(s); let base = l.qty;
+  for (let i = a.indexOf(ph) - 1; i >= 0; i--) { const c = s.phases[a[i]].checks[l.itemId]; if (c && c.qty != null) { base = c.qty; break; } }
+  return Math.max(0, base - givenInfo(s, ph, l.itemId).n);
 }
+/* Ce qui a été remis à un collègue (moins ce qu'il a rendu) entre l'étape précédente et celle-ci :
+   ces pièces ont quitté la formation, on ne les attend plus. Renvoie le nombre et le nom des collègues. */
+function givenInfo(s, ph, itemId) {
+  const a = phasesOf(s), i = a.indexOf(ph), out = { n: 0, who: '' };
+  if (i <= 0) return out;
+  const from = s.phases[a[i - 1]].doneAt; if (!from) return out;
+  const p = s.phases[ph], to = p.status === 'done' && p.doneAt ? p.doneAt : Infinity, names = new Set();
+  for (const t of S.transfers) {
+    if (t.status !== 'done' || !(t.doneAt > from && t.doneAt <= to)) continue;
+    for (const l of t.lines) if (l.itemId === itemId) { out.n += t.dir === 'out' ? l.qty : -l.qty; if (t.dir === 'out') names.add(t.person || 'un collègue'); }
+  }
+  out.n = Math.max(0, out.n); out.who = [...names].join(', ');
+  return out;
+}
+/* Les formations en cours (commencées, pas terminées) qui contiennent ce matériel. */
+const liveSessionsWith = itemIds => S.sessions.filter(s => {
+  const a = phasesOf(s);
+  return s.phases[a[0]].status === 'done' && s.phases[a[a.length - 1]].status !== 'done' && s.lines.some(l => itemIds.includes(l.itemId));
+});
 function getCheck(s, ph, itemId, create) {
   const p = s.phases[ph];
   if (!p.checks[itemId] && create) {
@@ -250,6 +269,10 @@ function getCheck(s, ph, itemId, create) {
 }
 function checkStatus(s, ph, l) {
   const c = s.phases[ph].checks[l.itemId];
+  // Tout a été remis à un collègue : il n'y a plus rien à contrôler pour ce matériel à cette étape.
+  const g = givenInfo(s, ph, l.itemId), pv = prevPhase(s, ph), pc = pv ? s.phases[pv].checks[l.itemId] : null;
+  const gone = g.n > 0 ? g : pc && pc.given ? { n: 0, who: pc.given } : null; // remis à cette étape, ou déjà à la précédente
+  if (gone && (!c || !c.state) && expectedQty(s, ph, l) === 0) return { kind: 'done', issues: [], c, given: gone };
   if (!c || (!c.state && !c.photos.length && !c.at)) return { kind: 'todo', issues: [], c };
   const issues = [];
   if (c.qty == null) issues.push('quantité');
@@ -666,14 +689,16 @@ function viewPhase(s, ph) {
   const rows = shown.map(({ l, st, exp, bad }) => {
     const info = lineInfo(l), c = st.c;
     let chips = '';
-    if (st.kind === 'todo') chips = '<span class="chip todo">À faire</span>';
+    const g = st.given || givenInfo(s, ph, l.itemId);
+    if (st.given) chips = `<span class="chip info wrap">Remis à ${esc(g.who)}</span>`;
+    else if (st.kind === 'todo') chips = '<span class="chip todo">À faire</span>';
     else {
       if (c.state) chips += `<span class="chip ${STATES[c.state].cls}">${STATES[c.state].label}</span>`;
       if (st.kind === 'incomplete') chips += `<span class="chip warn wrap">Manque : ${esc(st.issues.join(', '))}</span>`;
       if (c.qty != null && c.qty !== exp) chips += `<span class="chip bad num">Écart ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp}</span>`;
     }
-    const sub = [CATS[info.cat] ? CATS[info.cat].label : '', info.code, c && c.photos.length ? `${c.photos.length} photo(s)` : '', c && c.scannedAt ? 'scanné' : ''].filter(Boolean).join(' · ');
-    return `<button class="item ${st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
+    const sub = [CATS[info.cat] ? CATS[info.cat].label : '', info.code, c && c.photos.length ? `${c.photos.length} photo(s)` : '', c && c.scannedAt ? 'scanné' : '', g.n && !st.given ? `${g.n} remis à ${g.who}` : ''].filter(Boolean).join(' · ');
+    return `<button class="item ${st.given ? 'is-given' : st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
       <span class="qty-badge">${c && c.qty != null ? c.qty : '–'}/${exp}</span>
       <span class="item-main"><span class="item-name">${esc(info.name)}</span><br><span class="item-sub">${esc(sub)}</span></span>
       <span class="item-side">${chips}</span>
@@ -1039,7 +1064,7 @@ function openCheck(s, ph, startId) {
     const known = CATS[info.cat] ? CATS[info.cat].defects : CATS.autre.defects;
     const tags = [...known, ...c.defects.filter(d => !known.includes(d))];
     const showDefects = c.state === 'defaut' || c.state === 'hs';
-    const st = checkStatus(s, ph, l), nxt = nextId();
+    const st = checkStatus(s, ph, l), nxt = nextId(), g = givenInfo(s, ph, itemId);
     const pos = s.lines.findIndex(x => x.itemId === itemId) + 1;
     const expWord = pv ? PHASES[pv].short.toLowerCase() : 'prévu';
     body.innerHTML = `
@@ -1052,6 +1077,7 @@ function openCheck(s, ph, startId) {
         </div>
       </div>
       ${refPhoto(info.photo)}
+      ${g.n ? `<div class="banner info"><strong>${g.n} pièce(s) remise(s) à ${esc(g.who)}</strong> depuis l'étape précédente. ${exp ? `Il en reste ${exp} à contrôler.` : `Il n'y a plus rien à contrôler ici : ce matériel a quitté la formation.`}</div>` : ''}
       ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${PHASES[pv].short} » :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
         ${!ro && before.state ? '<button class="btn block" data-k="same">Rien n\'a changé : même état, même quantité</button>' : ''}</div>` : ''}
 
@@ -1350,9 +1376,12 @@ const ACT = {
     }
     const miss = proofIssues(s, ph);
     if (miss.length) return toast(`Il manque encore ${miss.join(' et ')}.`, 5000);
+    // Le matériel entièrement remis à un collègue est noté comme tel : quantité 0, sans état à saisir.
+    for (const l of s.lines) { const st = checkStatus(s, ph, l); if (st.given) Object.assign(getCheck(s, ph, l.itemId, true), { qty: 0, given: st.given.who, at: Date.now() }); }
     const cs = s.lines.map(l => ({ c: p.checks[l.itemId], exp: expectedQty(s, ph, l) }));
-    const nDef = cs.filter(x => x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
-    const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
+    const nGiven = cs.filter(x => x.c.given).length;
+    const nDef = cs.filter(x => !x.c.given && x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
+    const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length - nGiven} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.${nGiven ? ` ${nGiven} remis à un collègue.` : ''}<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
     const sig = await openSignature(`Valider ${PHASES[ph].act}`, intro, s.trainer);
     if (!sig) return;
     Object.assign(p, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), signature: sig.data, signer: sig.name });
