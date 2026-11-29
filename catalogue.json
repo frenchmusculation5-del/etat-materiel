@@ -8,7 +8,7 @@
       "qty": 1,
       "serial": "",
       "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 2 : CPU 1214C V3.0).",
+      "notes": "Bac gris. 1 x CPU 1214C (V3.0).",
       "depot": "Ouest"
     },
     {
@@ -19,36 +19,6 @@
       "serial": "10007",
       "location": "",
       "notes": "Bac gris. 1 x CPU P3420102 (CANopen). Numéro d'inventaire 10007.",
-      "depot": "Ouest"
-    },
-    {
-      "code": "AUT-M340-P2",
-      "name": "API Schneider M340 - Poste 2",
-      "cat": "automate",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen).",
-      "depot": "Ouest"
-    },
-    {
-      "code": "AUT-M340-P3",
-      "name": "API Schneider M340 - Poste 3",
-      "cat": "automate",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen).",
-      "depot": "Ouest"
-    },
-    {
-      "code": "AUT-M340-P4",
-      "name": "API Schneider M340 - Poste 4",
-      "cat": "automate",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "notes": "Bac gris. CPU à vérifier sur l'étiquette du bac (poste 1 : P3420102 CANopen).",
       "depot": "Ouest"
     },
     {
@@ -142,8 +112,111 @@
       "depot": "Ouest"
     },
     {
+      "code": "AUT-M340-P5",
+      "name": "API Schneider M340 - Poste 5",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "10011",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. 1 x CPU P34100 (Switch Eth.). Numéro d'inventaire 10011."
+    },
+    {
+      "code": "AUT-M340-P6",
+      "name": "API Schneider M340 - Poste 6",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "10012",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. 1 x CPU P34100 (Switch Eth.). Numéro d'inventaire 10012."
+    },
+    {
+      "code": "AUT-M340-P7",
+      "name": "API Schneider M340 - Poste 7",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "10013",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. 1 x CPU P342020. Numéro d'inventaire 10013."
+    },
+    {
+      "code": "AUT-M340-P8",
+      "name": "API Schneider M340 - Poste 8",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. CPU et numéro d'inventaire à relever sur l'étiquette."
+    },
+    {
+      "code": "AUT-S7-1200-P6",
+      "name": "API Siemens S7-1200 - Poste 6",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. 1 x CPU 1214C (V4.x)."
+    },
+    {
+      "code": "AUT-S7-1200-P8",
+      "name": "API Siemens S7-1200 - Poste 8",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. 1 x CPU 1214C (V4.x)."
+    },
+    {
+      "code": "AUT-S7-300-P2",
+      "name": "API Siemens S7-300 (CPU 313C-2 DP) - Poste 2",
+      "cat": "automate",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Bac gris. 1 x CPU 313C-2 DP, compatible TIA Portal."
+    },
+    {
+      "code": "PLATEAU-V2-1",
+      "name": "Maquette plateau V2 - N° 1",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "PLATEAU V2 N°1",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins, boîte à boutons. Rangé dans sa caisse en bois.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU-V2-6",
+      "name": "Maquette plateau V2 - N° 6",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "PLATEAU V2 N°6",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins, boîte à boutons. Rangé dans sa caisse en bois.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
+      "code": "PLATEAU-V2-12",
+      "name": "Maquette plateau V2 - N° 12",
+      "cat": "maquette",
+      "qty": 1,
+      "serial": "PLATEAU V2 N°12",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Plateau tournant, vérins, boîte à boutons. Rangé dans sa caisse en bois.",
+      "photo": "photos/PLATEAU-14.jpg"
+    },
+    {
       "code": "PLATEAU-14",
-      "name": "Maquette plateau V2 « Plateau N°14 »",
+      "name": "Maquette plateau V2 - N° 14",
       "cat": "maquette",
       "qty": 1,
       "serial": "PLATEAU N°14",
@@ -164,41 +237,8 @@
       "depot": "Ouest"
     },
     {
-      "code": "PLATEAU2-E2",
-      "name": "Maquette plateau V2 - exemplaire 2 (n° à relever)",
-      "cat": "maquette",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "depot": "Ouest",
-      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
-      "photo": "photos/PLATEAU-14.jpg"
-    },
-    {
-      "code": "PLATEAU2-E3",
-      "name": "Maquette plateau V2 - exemplaire 3 (n° à relever)",
-      "cat": "maquette",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "depot": "Ouest",
-      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
-      "photo": "photos/PLATEAU-14.jpg"
-    },
-    {
-      "code": "PLATEAU2-E4",
-      "name": "Maquette plateau V2 - exemplaire 4 (n° à relever)",
-      "cat": "maquette",
-      "qty": 1,
-      "serial": "",
-      "location": "",
-      "depot": "Ouest",
-      "notes": "Plateau tournant, vérins. Numéro du plateau à relever sur son étiquette.",
-      "photo": "photos/PLATEAU-14.jpg"
-    },
-    {
       "code": "PLATEAU2-E5",
-      "name": "Maquette plateau V2 - exemplaire 5 (n° à relever)",
+      "name": "Maquette plateau V2 - numéro à relever",
       "cat": "maquette",
       "qty": 1,
       "serial": "",
@@ -732,5 +772,13 @@
       "notes": "Composant des maquettes IO-Link. Relevé dans les sujets de TP IO-Link. Fiche reprise d'Atelier Schémas.",
       "depot": "Ouest"
     }
+  ],
+  "retirer": [
+    "AUT-M340-P2",
+    "AUT-M340-P3",
+    "AUT-M340-P4",
+    "PLATEAU2-E2",
+    "PLATEAU2-E3",
+    "PLATEAU2-E4"
   ]
 }

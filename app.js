@@ -1205,10 +1205,19 @@ async function syncCatalogue(manual) {
         if (Object.keys(f).some(k => (ex[k] || '') !== (f[k] || ''))) { Object.assign(ex, f); upd++; }
       } else { S.items.push(Object.assign({ id: uid(), code: r.code ? String(r.code).trim() : (f.serial && !findByCode(f.serial) ? f.serial : nextCode()) }, f)); add++; }
     }
+    let del = 0;
+    for (const code of (Array.isArray(data.retirer) ? data.retirer : [])) {
+      const i = S.items.findIndex(x => norm(x.code) === norm(code)); if (i < 0) continue;
+      const id = S.items[i].id;
+      // Une fiche déjà utilisée dans une formation ou une dépose est conservée : ses rapports en dépendent.
+      if (S.sessions.some(s => s.lines.some(l => l.itemId === id)) || S.transfers.some(x => x.lines.some(l => l.itemId === id))) continue;
+      S.items.splice(i, 1); del++;
+    }
     S.settings.catalogueStamp = stampNow; save();
-    if (manual) toast(add || upd ? `Catalogue synchronisé : ${add} ajouté(s), ${upd} mis à jour.` : 'Catalogue déjà à jour.');
-    else if (add || upd) toast(`Catalogue mis à jour : ${add} ajouté(s), ${upd} modifié(s).`);
-    if (add || upd) render();
+    const what = `${add} ajouté(s), ${upd} mis à jour${del ? `, ${del} retiré(s)` : ''}`;
+    if (manual) toast(add || upd || del ? `Catalogue synchronisé : ${what}.` : 'Catalogue déjà à jour.');
+    else if (add || upd || del) toast(`Catalogue mis à jour : ${what}.`);
+    if (add || upd || del) render();
   } catch (e) {
     if (manual) toast('Catalogue inaccessible. Vérifiez la connexion Internet.');
   }
