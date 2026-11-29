@@ -276,10 +276,10 @@
       "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0001",
       "cat": "pc",
       "qty": 1,
-      "serial": "",
+      "serial": "J6NXCV05C84725D",
       "location": "",
       "depot": "Ouest",
-      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+      "notes": "Ancien ASUS. Livré avec sa sacoche Case Logic étiquetée, son chargeur ASUS et une souris filaire Logitech. Remis en état (liste du 16/11/2026)."
     },
     {
       "code": "PC-STG-AUT-0002",
@@ -296,10 +296,10 @@
       "name": "PC portable ASUS ancien (gris et noir) - PC-STG-AUT-0004",
       "cat": "pc",
       "qty": 1,
-      "serial": "",
+      "serial": "J6NXCV05C840259",
       "location": "",
       "depot": "Ouest",
-      "notes": "Ancien ASUS gris et noir. Remis en état (liste du 16/11/2026)."
+      "notes": "Ancien ASUS. Livré avec sa sacoche Case Logic étiquetée, son chargeur ASUS et une souris filaire Logitech. Remis en état (liste du 16/11/2026)."
     },
     {
       "code": "PC-STG-AUT-0005",
@@ -360,6 +360,16 @@
       "location": "",
       "depot": "Ouest",
       "notes": "Plutôt destiné aux formations hors automatisme. Remis en état (liste du 16/11/2026)."
+    },
+    {
+      "code": "PC-HP-1",
+      "name": "PC portable HP (gris clair) - sans étiquette d'inventaire",
+      "cat": "pc",
+      "qty": 1,
+      "serial": "",
+      "location": "",
+      "depot": "Ouest",
+      "notes": "Livré avec sa sacoche HP (revêtement des bandes latérales craquelé), son chargeur HP et une souris filaire. Aucune étiquette d'inventaire visible : nom et numéro de série à relever."
     },
     {
       "code": "PC-10108",

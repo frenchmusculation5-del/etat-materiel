@@ -5,7 +5,7 @@ const CATS = {
   pc: { label: 'PC / Poste', defects: [
     'Ne démarre pas', 'Licence logiciel expirée ou absente', 'Logiciel manquant ou pas à jour',
     'Session ou mot de passe inaccessible', 'Écran défectueux', 'Clavier ou souris défectueux / manquant',
-    'Chargeur manquant', 'Batterie HS', 'Port USB ou Ethernet HS', 'Pas de réseau / Wi-Fi',
+    'Chargeur manquant', 'Sacoche manquante ou abîmée', 'Batterie HS', 'Port USB ou Ethernet HS', 'Pas de réseau / Wi-Fi',
     'Lenteur anormale', 'Mise à jour Windows bloquante', 'Dommage physique'] },
   automate: { label: 'Automate', defects: [
     'Ne s\'allume pas / alimentation HS', 'CPU en défaut (LED erreur)', 'Module d\'entrées / sorties HS',
