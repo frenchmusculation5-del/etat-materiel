@@ -253,7 +253,7 @@ const refPhoto = (p, cls = 'ref-photo') => safePhoto(p) ? `<img class="${cls}" s
 /* Quantité attendue à une étape : celle constatée à l'étape précédente, à défaut celle prévue. */
 /* Un matériel retiré de la formation ne concerne plus les étapes validées après son retrait. */
 const lineGone = (s, ph, l) => !!l.removedAt && (s.phases[ph].status !== 'done' || s.phases[ph].doneAt > l.removedAt);
-const goneLabel = l => (l.removedWhy === 'box' ? 'Rendu au dépôt' : 'Retiré de la formation');
+const goneLabel = l => (l.removedWhy === 'box' ? (l.ext ? 'Rendu au centre' : 'Rendu au dépôt') : 'Retiré de la formation');
 function expectedQty(s, ph, l) {
   if (lineGone(s, ph, l)) return 0;
   const a = phasesOf(s); let base = l.qty;
@@ -636,7 +636,7 @@ function viewHome() {
     }).join('');
     return `<a class="card sess stack tight" href="#/f/${s.id}">
       <div class="row between"><div class="card-title grow">${esc(s.title)}</div><span class="chip ${st.cls}">${st.label}</span></div>
-      <div class="muted small">${esc([s.subject && s.subject !== s.title ? s.subject : '', s.brand, s.client && !s.title.includes(s.client) ? s.client : '', centreOf(s).length ? 'matériel du centre' : ''].filter(Boolean).join(' · '))}</div>
+      <div class="muted small">${esc([s.subject && s.subject !== s.title ? s.subject : '', s.brand, s.client && !s.title.includes(s.client) ? s.client : '', centreOf(s).length ? 'matériel du centre (externe)' : ''].filter(Boolean).join(' · '))}</div>
       <div class="muted small">${esc([placeOf(s), periodOf(s)].filter(Boolean).join(' · '))}</div>
       <div class="progress slim"><i style="width:${pct}%"></i></div>
       <div class="dots">${dots}<span class="dots-end muted num">${s.lines.length} matériel(s)</span></div>
@@ -791,7 +791,7 @@ function viewPhase(s, ph) {
       : `${missing.length ? `<p class="muted small center">Reste avant de valider : ${esc(missing.join(', '))}.</p>` : '<div class="banner ok center">Tout est contrôlé : vous pouvez valider.</div>'}
          <button class="btn ${missing.length ? '' : 'primary'} big block" data-act="phase-validate">Valider ${phDef(s, ph).act}</button>`}
   </div>
-  ${ro ? '' : `<button class="fab" data-act="phase-scan">${ICON.scan} Scanner</button>`}`;
+  ${ro || isCentre(s) ? '' : `<button class="fab" data-act="phase-scan">${ICON.scan} Scanner</button>`}`;
 }
 
 let invFilter = 'all', invQ = '', invDepot = 'all';

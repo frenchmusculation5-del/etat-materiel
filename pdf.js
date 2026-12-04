@@ -87,7 +87,7 @@ function reportData(s, scope) {
   const mine = new Set(s.lines.map(l => l.itemId)), gifts = [];
   if (t0) for (const t of S.transfers) if (t.status === 'done' && t.dir === 'out' && t.doneAt > t0 && t.doneAt <= t1)
     for (const l of t.lines) if (mine.has(l.itemId)) gifts.push({ name: lineInfo(l).name, qty: l.qty, to: 'Remis à ' + (t.person || 'un collègue'), at: t.doneAt, state: l.state, ref: trRef(t) });
-  for (const l of s.lines) if (l.removedAt) gifts.push({ name: lineInfo(l).name, qty: leftQty(l), to: l.removedWhy === 'box' ? 'Rendu au dépôt' : 'Gardé par le formateur, hors formation', at: l.removedAt, state: null, ref: '-' });
+  for (const l of s.lines) if (l.removedAt) gifts.push({ name: lineInfo(l).name, qty: leftQty(l), to: l.removedWhy === 'box' ? (l.ext ? 'Rendu au centre' : 'Rendu au dépôt') : 'Gardé par le formateur, hors formation', at: l.removedAt, state: null, ref: '-' });
   gifts.sort((a, b) => a.at - b.at);
   const added = s.lines.filter(l => l.addedAt).map(l => ({ name: lineInfo(l).name, qty: l.qty, at: l.addedAt })).sort((a, b) => a.at - b.at);
   // Les changements de la formation notés jusqu'à l'étape que couvre ce rapport.
@@ -211,7 +211,8 @@ async function buildReport(s, scope) {
   if (s.subject || s.brand || s.client) infos.push(['Matière', [s.subject, s.brand ? 'automates ' + s.brand : ''].filter(Boolean).join(' - ') || '-'], ['Client', s.client || '-']);
   const boxUse = s.prise && s.depose ? 'Prise et dépose au box' : s.prise ? 'Prise au box, matériel conservé ensuite (pas de dépose)' : s.depose ? 'Dépose au box, matériel déjà sorti (pas de prise)' : 'Sans passage au box';
   if (usesBox(s) || s.vehicle || s.depot) infos.push(['Stock et dépôt', [s.depot ? 'Stock ' + s.depot : '', usesBox(s) ? s.boxPlace : ''].filter(Boolean).join(' - ') || '-'], ['Véhicule', s.vehicle || '-']);
-  infos.push(isCentre(s) ? ['Matériel du centre', 'État des lieux à la prise et à la fin'] : ['Passage au box', boxUse]);
+  if (isCentre(s)) infos.push(['Matériel externe à la société', 'Centre ou organisme de formation'], ['Propriétaire du matériel', s.owner || '-']);
+  else infos.push(['Passage au box', boxUse]);
   if (D.centre.length) infos.push(['Matériel du centre utilisé', `${D.centre.reduce((a, c) => a + c.lines.length, 0)} matériel(s) : voir le détail plus bas`]);
   if (D.sumGiven || D.added.length) infos.push(['Matériel modifié en cours de route', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
   if (D.changes.length) infos.push(['Formation modifiée en cours de route', `${D.changes.length} changement(s) : voir le détail plus bas`]);
@@ -361,15 +362,17 @@ async function buildReport(s, scope) {
   /* --- Matériel du centre utilisé pendant la formation (option) : résumé de ses deux états des lieux --- */
   for (const c of D.centre) {
     const cd = c.phases.debut, cf = c.phases.fin;
-    const cell = (p, l) => { const k = p.checks[l.itemId]; return !k || !k.state ? '-' : `${STATES[k.state].label} (${k.qty != null ? k.qty : '?'})` + ((k.defects || []).length ? '\n' + k.defects.join(' ; ') : '') + (k.note ? '\n' + k.note : ''); };
-    section('Matériel du centre utilisé', `à partir du ${fmtDay(c.dateStart)}`);
+    const cell = (p, l) => { const k = p.checks[l.itemId]; return !k || !k.state ? (p === cf && l.removedAt ? 'Rendu avant la fin' : '-') : `${STATES[k.state].label} (${k.qty != null ? k.qty : '?'})` + ((k.defects || []).length ? '\n' + k.defects.join(' ; ') : '') + (k.note ? '\n' + k.note : ''); };
+    section('Matériel du centre utilisé (externe à la société)', `${c.owner ? c.owner + ' - ' : ''}à partir du ${fmtDay(c.dateStart)}`);
     tbl({
-      head: [['Désignation', 'Code', 'Qté', 'État des lieux à la prise', 'État des lieux à la fin']],
-      body: c.lines.map(l => { const info = lineInfo(l); return [info.name, info.code || '-', String(l.qty), cell(cd, l), cell(cf, l)]; }),
+      head: [['Désignation', 'Repère ou n°', 'Qté', 'État des lieux à la prise', 'État des lieux à la fin']],
+      body: c.lines.map(l => { const info = lineInfo(l); return [info.name, info.serial || info.code || '-', String(l.qty), cell(cd, l), cell(cf, l)]; }),
       columnStyles: { 0: { cellWidth: 56, fontStyle: 'bold' }, 1: { cellWidth: 28 }, 2: { cellWidth: 11, halign: 'center' } }
     });
     y -= 3;
-    txt(`Prise : ${cd.status === 'done' ? 'validée le ' + fmtDT(cd.doneAt) : 'non validée'}. Fin : ${cf.status === 'done' ? 'validée le ' + fmtDT(cf.doneAt) : 'non validée'}. Les photos sont dans le rapport « Matériel du centre ».`, M, y, { size: 8, color: C.MUT });
+    txt(`Prise : ${cd.status === 'done' ? 'validée le ' + fmtDT(cd.doneAt) : 'non validée'}. Fin : ${cf.status === 'done' ? 'validée le ' + fmtDT(cf.doneAt) : 'non validée'}.`, M, y, { size: 8, color: C.MUT });
+    y += 4;
+    txt('Matériel du centre ou de l\'organisme de formation. Photos et détail dans le rapport « Matériel du centre ».', M, y, { size: 8, color: C.MUT });
     y += 7;
   }
 
