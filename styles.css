@@ -403,3 +403,20 @@ button.tile.on { border-color: var(--brand); background: var(--brand-soft); }
 
 /* Pastilles de choix (matière, marque) */
 .tags.pick button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+
+/* ---------- Incidents ---------- */
+#tabs a { font-size: .64rem; padding-left: 1px; padding-right: 1px; } /* six onglets : libellés un peu plus petits */
+#tabs a svg { width: 23px; height: 23px; }
+#tabs a[data-n]::after { content: attr(data-n); position: absolute; top: 4px; left: calc(50% + 5px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: var(--bad); color: #fff; font-size: .64rem; font-weight: 700; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+.card.inc { border-left: 4px solid var(--warn); }
+.card.inc.low { border-left-color: var(--brand); }
+.card.inc.high { border-left-color: var(--bad); }
+.card.inc.closed { border-left-color: var(--ok); }
+.card.hero.inc-hero.high { border-top-color: var(--bad); }
+.card.hero.inc-hero.mid { border-top-color: var(--warn); }
+.card.hero.inc-hero.closed { border-top-color: var(--ok); }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.seg button.on.info { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+.hist li a { color: inherit; text-decoration: none; display: block; }
+.banner.bad { background: var(--bad-soft); color: var(--bad); }

@@ -92,11 +92,13 @@ function reportData(s, scope) {
   const added = s.lines.filter(l => l.addedAt).map(l => ({ name: lineInfo(l).name, qty: l.qty, at: l.addedAt })).sort((a, b) => a.at - b.at);
   // Les changements de la formation notés jusqu'à l'étape que couvre ce rapport.
   const changes = (s.changes || []).filter(c => c.at <= t1).sort((a, b) => a.at - b.at);
+  // Les incidents signalés pour cette formation (jusqu'au début seulement, pour le rapport de début).
+  const incidents = (S.incidents || []).filter(i => i.sessionId === s.id && (scope !== 'debut' || i.at <= t1)).sort((a, b) => a.at - b.at);
   let verdict, tone;
   if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${PHASES[pending].label} » n'est pas encore validée.`; tone = 'WARN'; }
   else if (!anomalies.length) { verdict = scope === 'debut' ? 'Matériel complet et conforme au début de la formation.' : 'Matériel complet et conforme au retour.'; tone = 'OK'; }
   else { verdict = `${anomalies.length} anomalie(s) à traiter` + (blocking ? `, dont ${blocking} bloquante(s).` : '.'); tone = blocking ? 'BAD' : 'WARN'; }
-  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, changes, blocking, verdict, tone };
+  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, changes, incidents, blocking, verdict, tone };
 }
 
 async function buildReport(s, scope) {
@@ -209,6 +211,7 @@ async function buildReport(s, scope) {
   infos.push(['Passage au box', boxUse]);
   if (D.sumGiven || D.added.length) infos.push(['Matériel modifié en cours de route', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
   if (D.changes.length) infos.push(['Formation modifiée en cours de route', `${D.changes.length} changement(s) : voir le détail plus bas`]);
+  if (D.incidents.length) infos.push(['Incidents signalés', `${D.incidents.length} incident(s), dont ${D.incidents.filter(i => i.status !== 'closed').length} à traiter`]);
   infos.forEach((it, i) => {
     const x = M + (i % 2) * (CW / 2), yy = y + Math.floor(i / 2) * 11;
     txt(it[0].toUpperCase(), x, yy, { size: 7, color: C.MUT, style: 'bold' });
@@ -334,6 +337,20 @@ async function buildReport(s, scope) {
       head: [['Le', 'Ce qui a changé', 'Prévu', 'Finalement', 'Explication du formateur']],
       body: D.changes.map(c => [fmtDT(c.at), c.label, (c.field === 'dateStart' || c.field === 'dateEnd' ? fmtDay(c.from) : c.from) || '-', (c.field === 'dateStart' || c.field === 'dateEnd' ? fmtDay(c.to) : c.to) || '-', c.note || '-']),
       columnStyles: { 0: { cellWidth: 27 }, 1: { cellWidth: 26, fontStyle: 'bold' }, 2: { cellWidth: 36 }, 3: { cellWidth: 36, fontStyle: 'bold' } }
+    });
+  }
+
+  /* --- Incidents notés pendant la formation (onglet Incidents) --- */
+  if (D.incidents.length) {
+    const sevL = { low: 'Mineur', mid: 'Gênant', high: 'Grave' };
+    section('Incidents signalés pendant la formation', `${D.incidents.length} incident(s)`);
+    tbl({
+      head: [['Le', 'Type', 'Gravité', 'Ce qui s\'est passé', 'Mesure prise et suite', 'État']],
+      body: D.incidents.map(i => [fmtDT(i.at), i.type, sevL[i.sev] || 'Gênant',
+        i.desc + ((i.items || []).length ? '\nMatériel : ' + i.items.map(x => x.name).join(', ') : ''),
+        [i.action, i.status === 'closed' ? 'Réglé : ' + (i.closeNote || '') : ''].filter(Boolean).join('\n') || '-',
+        i.status === 'closed' ? 'Clôturé' : 'À traiter']),
+      columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 30, fontStyle: 'bold' }, 2: { cellWidth: 17 }, 4: { cellWidth: 42 }, 5: { cellWidth: 18, fontStyle: 'bold' } }
     });
   }
 

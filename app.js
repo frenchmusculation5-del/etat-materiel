@@ -134,11 +134,12 @@ const DB = {
   clear: s => DB.tx(s, 'readwrite', o => o.clear())
 };
 
-let S = { items: [], sessions: [], transfers: [], moves: [], settings: {} };
+let S = { items: [], sessions: [], transfers: [], moves: [], incidents: [], settings: {} };
 /* Remet d'aplomb un état chargé (ancienne version, sauvegarde) : listes présentes, réglages complétés. */
 function fixState() {
   S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
   S.transfers = S.transfers || []; S.moves = S.moves || [];
+  S.incidents = (S.incidents || []).map(i => Object.assign({ status: 'open', photos: [], log: [], items: [] }, i));
   S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
 }
 let R = { name: 'home' };
@@ -286,6 +287,7 @@ function photoRefs(id) {
     for (const a of Object.values(p.shots || {})) if (a.includes(id)) n++;
   }
   for (const t of S.transfers) { if ((t.shots || []).includes(id)) n++; for (const l of t.lines) if ((l.photos || []).includes(id)) n++; }
+  for (const i of S.incidents) if ((i.photos || []).includes(id)) n++;
   return n;
 }
 function checkStatus(s, ph, l) {
@@ -691,6 +693,8 @@ function viewSession(s) {
     </div>
     ${addBack ? `<div class="row center-row">${addBack}</div>` : ''}
 
+    ${typeof incSessionCard === 'function' ? incSessionCard(s) : ''}
+
     <button class="btn danger block" data-act="session-del">Supprimer cette formation</button>
   </div>`;
 }
@@ -885,6 +889,8 @@ function parseRoute() {
     }
   }
   if (p[0] === 't' && p[1]) { const t = S.transfers.find(x => x.id === p[1]); return t ? { name: 'transfer', t } : { name: 'depose' }; }
+  if (p[0] === 'i' && p[1]) { const inc = S.incidents.find(x => x.id === p[1]); return inc ? { name: 'incident', inc } : { name: 'incidents' }; }
+  if (p[0] === 'incidents') return { name: 'incidents' };
   if (p[0] === 'depose') return { name: 'depose' };
   if (p[0] === 'stock') return { name: 'stock' };
   if (p[0] === 'trajets') return { name: 'trajets' };
@@ -905,6 +911,8 @@ function render() {
   else if (R.name === 'trajets') { html = viewTrajets(); title = 'Trajets'; tab = 'trajets'; }
   else if (R.name === 'depose') { html = viewDepose(); title = 'Dépose à un collègue'; tab = 'depose'; }
   else if (R.name === 'transfer') { html = viewTransfer(R.t); title = R.t.dir === 'out' ? 'Dépose à un collègue' : 'Réception'; back = '#/depose'; tab = 'depose'; }
+  else if (R.name === 'incidents') { html = viewIncidents(); title = 'Incidents'; tab = 'incidents'; }
+  else if (R.name === 'incident') { html = viewIncident(R.inc); title = 'Incident'; back = '#/incidents'; tab = 'incidents'; }
   else if (R.name === 'materiel') { html = viewInventory(); title = 'Matériel'; tab = 'materiel'; }
   else if (R.name === 'reglages') { html = viewSettings(); title = 'Réglages'; tab = 'reglages'; back = '#/'; }
   else html = viewHome();
@@ -913,6 +921,9 @@ function render() {
   $('#bar-title').textContent = title;
   const b = $('#bar-back'); b.hidden = !back; if (back) b.setAttribute('href', back);
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  // Pastille rouge sur l'onglet Incidents : ce qui reste à traiter.
+  const incTabEl = $('#tabs a[data-tab="incidents"]'), incTodo = S.incidents.filter(i => i.status !== 'closed').length;
+  if (incTabEl) { if (incTodo) incTabEl.dataset.n = incTodo; else delete incTabEl.dataset.n; }
   $('#bar-set').hidden = R.name === 'reglages';
   const key = location.hash;
   if (key !== lastRouteKey) {
@@ -920,10 +931,11 @@ function render() {
     // Petit fondu à chaque changement d'écran.
     const v = $('#view'); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
   }
-  if (R.name === 'phase' || R.name === 'transfer') hydratePhotos($('#view'));
+  if (R.name === 'phase' || R.name === 'transfer' || R.name === 'incident') hydratePhotos($('#view'));
   if (R.name === 'reglages' && typeof aiRefreshStatus === 'function') aiRefreshStatus();
   // La position est suivie tant qu'un contrôle ou une transmission est en cours de saisie.
-  const live = (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') || (R.name === 'transfer' && R.t.status !== 'done');
+  const live = (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') || (R.name === 'transfer' && R.t.status !== 'done')
+    || R.name === 'incidents' || (R.name === 'incident' && R.inc.status !== 'closed');
   if (live) { Geo.start(); updateGeo(); } else Geo.stop();
 }
 
@@ -1701,8 +1713,8 @@ const ACT = {
   demo() { loadDemo(); },
   backup() { exportBackup(); },
   async wipe() {
-    if (!(await confirmBox('Effacer tout le matériel, toutes les formations, les transmissions et toutes les photos de ce téléphone ? Cette action est définitive.', 'Tout effacer', true))) return;
-    S = { items: [], sessions: [], transfers: [], moves: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
+    if (!(await confirmBox('Effacer tout le matériel, toutes les formations, les transmissions, les incidents et toutes les photos de ce téléphone ? Cette action est définitive.', 'Tout effacer', true))) return;
+    S = { items: [], sessions: [], transfers: [], moves: [], incidents: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
     await DB.clear('photos').catch(() => {}); photoCache.clear(); await save();
     await DB.del('kv', 'aiKey').catch(() => {}); // la clé d'analyse part avec le reste
     toast('Données effacées.'); location.hash = '#/'; render();
