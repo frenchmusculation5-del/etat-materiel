@@ -41,7 +41,7 @@ function reportData(s, scope) {
       else { const a = { item: r.info.name, code: r.info.code, cat: r.cat, label, sev, phases: [phase], note: note || '' }; seen.set(key, a); anomalies.push(a); }
     };
     phs.forEach((ph, i) => {
-      const c = r.ck[ph]; if (!c) return;
+      const c = r.ck[ph]; if (!c || c.van) return; // resté dans le camion : rien n'a été constaté
       if (c.state) {
         const sev = c.state === 'hs' || c.state === 'manquant' ? 'Bloquant' : 'À corriger';
         if (c.state === 'manquant') push('manquant', 'Matériel manquant', sev, ph, c.note);
@@ -67,8 +67,8 @@ function reportData(s, scope) {
   anomalies.sort((a, b) => (a.sev === 'Bloquant' ? 0 : 1) - (b.sev === 'Bloquant' ? 0 : 1));
   const states = {};
   for (const ph of phs) {
-    const o = { ok: 0, defaut: 0, hs: 0, manquant: 0, none: 0, given: 0 };
-    for (const r of rows) { const c = r.ck[ph]; o[c && (c.given || c.removed) ? 'given' : c && c.state ? c.state : 'none']++; }
+    const o = { ok: 0, defaut: 0, hs: 0, manquant: 0, none: 0, given: 0, van: 0 };
+    for (const r of rows) { const c = r.ck[ph]; o[c && (c.given || c.removed) ? 'given' : c && c.van ? 'van' : c && c.state ? c.state : 'none']++; }
     states[ph] = o;
   }
   const cats = Object.keys(CATS).map(k => {
@@ -100,6 +100,8 @@ function reportData(s, scope) {
   if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${phDef(s, pending).label} » n'est pas encore validée.`; tone = 'WARN'; }
   else if (!anomalies.length) { verdict = isCentre(s) ? (scope === 'debut' ? 'Matériel du centre complet et conforme à la prise.' : 'Matériel du centre rendu complet et conforme.') : scope === 'debut' ? 'Matériel complet et conforme au début de la formation.' : 'Matériel complet et conforme au retour.'; tone = 'OK'; }
   else { verdict = `${anomalies.length} anomalie(s) à traiter` + (blocking ? `, dont ${blocking} bloquante(s).` : '.'); tone = blocking ? 'BAD' : 'WARN'; }
+  const lastPh = phs[phs.length - 1], nVanEnd = rows.filter(r => r.ck[lastPh] && r.ck[lastPh].van).length;
+  if (allDone && nVanEnd) verdict += ` ${nVanEnd} resté${nVanEnd > 1 ? 's' : ''} dans le camion.`;
   return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, changes, incidents, centre, blocking, verdict, tone };
 }
 
@@ -146,7 +148,7 @@ async function buildReport(s, scope) {
     const raw = String(data.cell.raw || ''), k = Object.keys(stateColor).find(n => raw === T(n) || raw.endsWith(' ' + T(n)));
     if (k) { data.cell.styles.textColor = stateColor[k]; data.cell.styles.fontStyle = 'bold'; }
   };
-  const stLabel = c => c && c.state ? STATES[c.state].label : '-';
+  const stLabel = c => c && c.van ? 'Non sorti du camion' : c && c.state ? STATES[c.state].label : '-';
   const fmtDur = ms => {
     if (!(ms > 0)) return '-';
     const m = Math.max(1, Math.round(ms / 60000)); if (m < 60) return `${m} min`;
@@ -215,6 +217,8 @@ async function buildReport(s, scope) {
   else infos.push(['Passage au box', boxUse]);
   if (D.centre.length) infos.push(['Matériel du centre utilisé', `${D.centre.reduce((a, c) => a + c.lines.length, 0)} matériel(s) : voir le détail plus bas`]);
   if (D.sumGiven || D.added.length) infos.push(['Matériel modifié en cours de route', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
+  const nVan = D.rows.filter(r => phs.some(ph => r.ck[ph] && r.ck[ph].van)).length;
+  if (nVan) infos.push(['Resté dans le camion', `${nVan} matériel(s) non sorti(s) : sans photo ni état`]);
   if (D.changes.length) infos.push(['Formation modifiée en cours de route', `${D.changes.length} changement(s) : voir le détail plus bas`]);
   if (D.incidents.length) infos.push(['Incidents signalés', `${D.incidents.length} incident(s), dont ${D.incidents.filter(i => i.status !== 'closed').length} à traiter`]);
   infos.forEach((it, i) => {
@@ -266,18 +270,19 @@ async function buildReport(s, scope) {
 
   /* --- États constatés à chaque étape --- */
   section('États constatés à chaque étape');
-  const BAR = [['ok', C.OK], ['defaut', [217, 138, 0]], ['hs', C.BAD], ['manquant', [110, 20, 16]], ['none', C.LINE]];
+  const BAR = [['ok', C.OK], ['defaut', [217, 138, 0]], ['hs', C.BAD], ['manquant', [110, 20, 16]], ['van', [120, 160, 175]], ['none', C.LINE]];
+  const hasVan = phs.some(ph => D.states[ph].van), barCol = hasVan ? 7 : 6;
   tbl({
-    head: [['Étape', 'Conforme', 'Défaut', 'Hors service', 'Manquant', 'Non contrôlé', 'Répartition']],
-    body: phs.map(ph => { const o = D.states[ph]; return [phDef(s, ph).label, String(o.ok), String(o.defaut), String(o.hs), String(o.manquant), String(o.none), '']; }),
-    columnStyles: { 0: { cellWidth: 36, fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { cellWidth: 46 } },
+    head: [['Étape', 'Conforme', 'Défaut', 'Hors service', 'Manquant', 'Non contrôlé', ...(hasVan ? ['Dans le camion'] : []), 'Répartition']],
+    body: phs.map(ph => { const o = D.states[ph]; return [phDef(s, ph).label, String(o.ok), String(o.defaut), String(o.hs), String(o.manquant), String(o.none), ...(hasVan ? [String(o.van)] : []), '']; }),
+    columnStyles: { 0: { cellWidth: 36, fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' }, [barCol]: { cellWidth: 46, halign: 'left' } },
     didParseCell: data => {
-      if (data.section !== 'body' || data.column.index < 1 || data.column.index > 5) return;
-      const zero = data.cell.raw === '0', col = [null, C.OK, C.WARN, C.BAD, C.BAD, C.MUT][data.column.index];
+      if (data.section !== 'body' || data.column.index < 1 || data.column.index >= barCol) return;
+      const zero = data.cell.raw === '0', col = [null, C.OK, C.WARN, C.BAD, C.BAD, C.MUT, C.BR][data.column.index];
       data.cell.styles.textColor = zero ? C.MUT : col; if (!zero) data.cell.styles.fontStyle = 'bold';
     },
     didDrawCell: data => {
-      if (data.section !== 'body' || data.column.index !== 6) return;
+      if (data.section !== 'body' || data.column.index !== barCol) return;
       const o = D.states[phs[data.row.index]], tot = D.rows.length || 1, w = data.cell.width - 4;
       let x = data.cell.x + 2; const yy = data.cell.y + data.cell.height / 2 - 1.7;
       for (const [k, col] of BAR) { const ww = w * o[k] / tot; if (ww <= 0) continue; doc.setFillColor(...col); doc.rect(x, yy, ww, 3.4, 'F'); x += ww; }
@@ -302,7 +307,7 @@ async function buildReport(s, scope) {
 
   /* --- Synthèse du matériel : une colonne par étape --- */
   section('Synthèse du matériel', 'quantité - état constatés à chaque étape');
-  const phCell = c => c && c.given ? 'Remis à ' + c.given : c && c.removed ? c.removed : !c || (c.qty == null && !c.state) ? '-' : `${c.qty != null ? c.qty : '?'} - ${c.state ? STATES[c.state].label : 'à préciser'}`;
+  const phCell = c => c && c.given ? 'Remis à ' + c.given : c && c.removed ? c.removed : c && c.van ? `${c.qty != null ? c.qty : '?'} - dans le camion` : !c || (c.qty == null && !c.state) ? '-' : `${c.qty != null ? c.qty : '?'} - ${c.state ? STATES[c.state].label : 'à préciser'}`;
   const phCols = phs.map((_, i) => i + (nP > 2 ? 3 : 4)), ecCol = phCols[phCols.length - 1] + 1;
   tbl({
     head: [['N°', 'Désignation', ...(nP > 2 ? [] : ['Catégorie']), 'Code / N° série', ...phs.map(ph => nP > 2 ? phDef(s, ph).short : phDef(s, ph).label), 'Écart']],
@@ -459,7 +464,7 @@ async function buildReport(s, scope) {
     if (r.ecart) pill('Écart ' + signed(r.ecart), 'BAD', W - M - 3, y + 6.2);
     txt(fit([CATS[r.cat].label, r.info.code, r.info.serial && r.info.serial !== r.info.code ? 'N° ' + r.info.serial : '', r.info.location ? 'Rangement : ' + r.info.location : ''].filter(Boolean).join('  -  '), CW - 8, 8), M + 4.5, y + 6, { size: 8, color: C.MUT });
     y += 13;
-    const seq = phs.filter(ph => r.ck[ph] && r.ck[ph].state);
+    const seq = phs.filter(ph => r.ck[ph] && r.ck[ph].state && !r.ck[ph].van);
     if (seq.length) {
       txt(fit('Évolution : ' + seq.map(ph => `${phDef(s, ph).short} ${STATES[r.ck[ph].state].label.toLowerCase()} (${r.ck[ph].qty != null ? r.ck[ph].qty : '?'})`).join('  >  '), CW, 8.3), M, y, { size: 8.3 });
       y += 4.4;
@@ -473,12 +478,12 @@ async function buildReport(s, scope) {
     tbl({
       head: [['', ...phs.map(ph => phDef(s, ph).label)]],
       body: [
-        ['Quantité', ...phs.map((ph, i) => cell(r.ck[ph], c => c.given ? 'Remis à ' + c.given : c.removed ? c.removed : c.qty != null ? `${c.qty} (${i ? 'attendu' : 'prévu'} : ${r.exp[ph]})` : '-'))],
+        ['Quantité', ...phs.map((ph, i) => cell(r.ck[ph], c => c.given ? 'Remis à ' + c.given : c.removed ? c.removed : c.van ? `${c.qty != null ? c.qty : '?'} (resté dans le camion)` : c.qty != null ? `${c.qty} (${i ? 'attendu' : 'prévu'} : ${r.exp[ph]})` : '-'))],
         ['État', ...phs.map(ph => stLabel(r.ck[ph]))],
-        ['Défauts', ...phs.map(ph => cell(r.ck[ph], list))],
+        ['Défauts', ...phs.map(ph => cell(r.ck[ph], c => c.van ? '-' : list(c)))],
         ['Commentaire', ...phs.map(ph => cell(r.ck[ph], c => c.note || '-'))],
-        ['Étiquette', ...phs.map(ph => cell(r.ck[ph], c => c.scannedAt ? 'Scannée à ' + fmtTime(c.scannedAt) : 'Non scannée'))],
-        ['Contrôlé le', ...phs.map(ph => cell(r.ck[ph], c => fmtDT(c.at) || '-'))],
+        ['Étiquette', ...phs.map(ph => cell(r.ck[ph], c => c.scannedAt ? 'Scannée à ' + fmtTime(c.scannedAt) : c.van ? '-' : 'Non scannée'))],
+        ['Contrôlé le', ...phs.map(ph => cell(r.ck[ph], c => c.outAt ? 'Sorti du camion le ' + fmtDT(c.outAt) : fmtDT(c.at) || '-'))],
         ['Photos', ...phs.map(ph => cell(r.ck[ph], c => String(c.photos.length)))],
         // Ligne présente seulement si une analyse automatique a été faite sur ce matériel.
         ...(phs.some(ph => r.ck[ph] && r.ck[ph].ai) ? [['Analyse photo (IA)', ...phs.map(ph => cell(r.ck[ph], c => c.ai
@@ -492,7 +497,7 @@ async function buildReport(s, scope) {
     const shots = [];
     for (const ph of phs) { const c = r.ck[ph]; if (c) for (const id of c.photos) shots.push({ id, cap: phDef(s, ph).short }); }
     if (shots.length) await photoGrid(shots);
-    else { txt('Aucune photo pour ce matériel.', M, y + 1, { size: 8, color: C.MUT }); y += 6; }
+    else { txt(phs.every(ph => r.ck[ph] && r.ck[ph].van) ? 'Resté dans le camion : pas de photo ni d\'état à relever.' : 'Aucune photo pour ce matériel.', M, y + 1, { size: 8, color: C.MUT }); y += 6; }
     y += 5;
   }
 

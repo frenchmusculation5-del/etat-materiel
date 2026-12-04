@@ -39,8 +39,8 @@ function stockState() {
         else if (q > prev) { x.manquant -= Math.min(x.manquant, q - prev); x.moi += q - prev; } // retrouvé
         seen.set(k, q);
         if (ph === 'depose' || (ph === 'fin' && isCentre(s))) { x.moi = Math.max(0, x.moi - q); seen.set(k, 0); } // rendu au box, ou au centre
-        if (c.state) x.last = { state: c.state, defects: c.defects || [], note: c.note || '', at: e.at, where: `${phDef(s, ph).label} · ${s.title}` };
-        x.log.push({ at: e.at, text: `${phDef(s, ph).label} (${s.title}) : ${q}${c.state ? ', ' + STATES[c.state].label.toLowerCase() : ''}` });
+        if (c.state && !c.van) x.last = { state: c.state, defects: c.defects || [], note: c.note || '', at: e.at, where: `${phDef(s, ph).label} · ${s.title}` };
+        x.log.push({ at: e.at, text: `${phDef(s, ph).label} (${s.title}) : ${q}${c.van ? ', resté dans le camion' : c.state ? ', ' + STATES[c.state].label.toLowerCase() : ''}` });
       }
     } else if (e.type === 'pick') {
       const x = st.get(e.l.itemId); if (!x) continue;

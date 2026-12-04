@@ -302,6 +302,17 @@ function photoRefs(id) {
   for (const i of S.incidents) if ((i.photos || []).includes(id)) n++;
   return n;
 }
+/* Resté dans le camion à cette étape : pas sorti en salle, donc ni photo ni état à relever.
+   Se note au début ; à la fin, ce qui n'est jamais sorti reste « dans le camion » sauf indication contraire. */
+function vanAt(s, ph, l) {
+  if (isCentre(s) || (ph !== 'debut' && ph !== 'fin')) return false;
+  const c = s.phases[ph].checks[l.itemId];
+  if (c && c.van != null) return !!c.van;
+  if (ph === 'fin') { const d = s.phases.debut.checks[l.itemId]; return !!(d && d.van); }
+  return false;
+}
+/* Le matériel encore dans le camion, pour le sortir en cours de formation. */
+const vanLines = s => s.lines.filter(l => !l.removedAt && vanAt(s, 'debut', l));
 function checkStatus(s, ph, l) {
   const c = s.phases[ph].checks[l.itemId], ps = s.phases[ph];
   if (lineGone(s, ph, l) && (!c || !c.state)) return { kind: 'done', issues: [], c, given: { n: 0, who: '', label: goneLabel(l) } };
@@ -311,6 +322,7 @@ function checkStatus(s, ph, l) {
   const g = givenInfo(s, ph, l.itemId), pv = prevPhase(s, ph), pc = pv ? s.phases[pv].checks[l.itemId] : null;
   const gone = g.n > 0 ? g : pc && pc.given ? { n: 0, who: pc.given } : null; // remis à cette étape, ou déjà à la précédente
   if (gone && (!c || !c.state) && expectedQty(s, ph, l) === 0) return { kind: 'done', issues: [], c, given: gone };
+  if (vanAt(s, ph, l)) return { kind: 'done', issues: [], c, van: true };
   if (!c || (!c.state && !c.photos.length && !c.at)) return { kind: 'todo', issues: [], c };
   const issues = [];
   if (c.qty == null) issues.push('quantité');
@@ -667,7 +679,8 @@ function viewSession(s) {
       ? `<button class="btn ghost small block" data-act="phase-skip" data-ph="${ph}">${ph === 'prise' ? 'J\'ai déjà le matériel : pas de prise au box' : started ? 'Changement de planning : annuler cette dépose, je garde le matériel' : 'Je garde le matériel : pas de dépose au box'}</button>` : '';
     return step(i + 2, `${p.status === 'done' ? 'done' : ''} ${locked ? 'locked' : ''} ${isCur ? 'current' : ''}`, phDef(s, ph).title, hint,
       (locked ? '' : bar + `<a class="btn ${isCur ? 'primary' : ''} block" href="#/f/${s.id}/${ph}">${label}</a>`)
-        + (ph === 'debut' && p.status === 'done' ? `<button class="btn block" data-act="report" data-scope="debut">${ICON.pdf} PDF de début à envoyer</button>` : '') + skip);
+        + (ph === 'debut' && p.status === 'done' ? `<button class="btn block" data-act="report" data-scope="debut">${ICON.pdf} PDF de début à envoyer</button>` : '')
+        + (ph === 'debut' && p.status === 'done' && s.phases.fin.status === 'todo' && vanLines(s).length ? `<button class="btn block" data-act="van-out">${ICON.van} Sortir du matériel du camion (${vanLines(s).length})</button>` : '') + skip);
   }).join('');
   const addBack = ['prise', 'depose'].filter(ph => !s[ph] && canToggle(s, ph))
     .map(ph => `<button class="btn ghost small" data-act="phase-add" data-ph="${ph}">+ ${ph === 'prise' ? 'Ajouter une prise au box' : 'Ajouter une dépose au box'}</button>`).join('');
@@ -745,7 +758,7 @@ function viewPhase(s, ph) {
   const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
   const data = s.lines.map(l => {
     const st = checkStatus(s, ph, l), exp = expectedQty(s, ph, l), c = st.c;
-    return { l, st, exp, bad: !!(c && ((c.state && c.state !== 'ok') || (c.qty != null && c.qty !== exp))) };
+    return { l, st, exp, bad: !st.van && !!(c && ((c.state && c.state !== 'ok') || (c.qty != null && c.qty !== exp))) };
   });
   const nTodo = data.filter(d => d.st.kind !== 'done').length, nBad = data.filter(d => d.bad).length;
   const f = (phaseFilter === 'todo' && !nTodo) || (phaseFilter === 'bad' && !nBad) ? 'all' : phaseFilter;
@@ -755,6 +768,7 @@ function viewPhase(s, ph) {
     let chips = '';
     const g = st.given || givenInfo(s, ph, l.itemId);
     if (st.given) chips = `<span class="chip info wrap">${esc(g.label || 'Remis à ' + g.who)}</span>`;
+    else if (st.van) chips = '<span class="chip info wrap">Resté dans le camion</span>';
     else if (st.late) chips = '<span class="chip todo wrap">Ajouté ensuite</span>';
     else if (st.kind === 'todo') chips = '<span class="chip todo">À faire</span>';
     else {
@@ -763,7 +777,7 @@ function viewPhase(s, ph) {
       if (c.qty != null && c.qty !== exp) chips += `<span class="chip bad num">Écart ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp}</span>`;
     }
     const sub = [CATS[info.cat] ? CATS[info.cat].label : '', info.code, c && c.photos.length ? `${c.photos.length} photo(s)` : '', c && c.scannedAt ? 'scanné' : '', g.n && !st.given ? `${g.n} remis à ${g.who}` : ''].filter(Boolean).join(' · ');
-    return `<button class="item ${st.given || st.late ? 'is-given' : st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
+    return `<button class="item ${st.given || st.late || st.van ? 'is-given' : st.kind === 'done' ? (bad ? 'is-bad' : 'is-ok') : st.kind === 'incomplete' ? 'is-part' : ''}" data-act="check" data-id="${l.itemId}">
       <span class="qty-badge">${c && c.qty != null ? c.qty : '–'}/${exp}</span>
       <span class="item-main"><span class="item-name">${esc(info.name)}</span><br><span class="item-sub">${esc(sub)}</span></span>
       <span class="item-side">${chips}</span>
@@ -785,6 +799,7 @@ function viewPhase(s, ph) {
     ${s.lines.length > 4 ? `<div class="filters">${filterBtn('all', `Tout (${data.length})`)}${nTodo ? filterBtn('todo', `Reste à faire (${nTodo})`) : ''}${nBad ? filterBtn('bad', `Anomalies (${nBad})`) : ''}</div>` : ''}
     <div class="list">${rows || '<p class="muted pad-s">Rien à afficher avec ce filtre.</p>'}</div>
     ${canBulk ? '<button class="btn block" data-act="phase-bulk">Tout le reste est conforme et complet</button>' : ''}
+    ${!ro && ph === 'debut' && !isCentre(s) && nTodo ? `<button class="btn block" data-act="phase-van-rest">${ICON.van} Le reste est resté dans le camion (${nTodo})</button>` : ''}
     ${proofsHTML(s, ph, 'after', ro)}
     ${ro
       ? '<button class="btn ghost block" data-act="phase-reopen">Rouvrir pour corriger</button>'
@@ -1309,8 +1324,9 @@ function openPicker(s) {
 }
 
 /* ================= Fiche de contrôle d'un matériel ================= */
-function openCheck(s, ph, startId) {
-  const p = s.phases[ph], ro = p.status === 'done', pv = prevPhase(s, ph);
+function openCheck(s, ph, startId, opts = {}) {
+  // opts.late : matériel sorti du camion après la validation du début, on fait alors son état des lieux à part.
+  const p = s.phases[ph], ro = p.status === 'done' && !opts.late, pv = prevPhase(s, ph);
   const blank = { qty: null, state: null, defects: [], note: '', photos: [], scannedAt: null };
   let itemId, l, c, info, exp, before;
   const load = id => {
@@ -1322,12 +1338,17 @@ function openCheck(s, ph, startId) {
     return true;
   };
   if (!load(startId)) return;
-  const sh = openSheet('<div class="pad stack" id="check-body"></div>', { onClose: render });
+  const sh = openSheet('<div class="pad stack" id="check-body"></div>', { onClose: () => {
+    // Sorti du camion mais fiche laissée incomplète : il reste noté « dans le camion », on reprendra plus tard.
+    if (opts.late && c && c.van === false && checkStatus(s, ph, l).kind !== 'done') { c.van = true; delete c.outAt; save(); toast('Fiche incomplète : ce matériel reste noté « dans le camion ». Reprenez quand vous voulez.', 5000); }
+    render();
+  } });
   const body = $('#check-body', sh), scroller = body.parentElement;
   const touch = () => { c.at = Date.now(); save(); };
   const dis = ro ? 'disabled' : '';
   /* Le matériel suivant : en consultation celui d'après, sinon le prochain qui reste à contrôler. */
   const nextId = () => {
+    if (opts.late) return null;
     const i = s.lines.findIndex(x => x.itemId === itemId);
     const n = ro ? s.lines[i + 1] : [...s.lines.slice(i + 1), ...s.lines.slice(0, i)].find(x => checkStatus(s, ph, x).kind !== 'done');
     return n ? n.itemId : null;
@@ -1346,14 +1367,18 @@ function openCheck(s, ph, startId) {
         <h2>${esc(info.name)}</h2>
         <p class="muted small">${esc([CATS[info.cat] ? CATS[info.cat].label : '', info.code, info.serial ? 'N° ' + info.serial : ''].filter(Boolean).join(' · '))}</p>
         <div class="row">
-          ${c.scannedAt ? `<span class="chip ok">Étiquette scannée à ${fmtTime(c.scannedAt)}</span>` : (ro ? '' : `<button class="btn" data-k="scan">${ICON.scan} Scanner l'étiquette</button>`)}
+          ${c.scannedAt ? `<span class="chip ok">Étiquette scannée à ${fmtTime(c.scannedAt)}</span>` : (ro || st.van ? '' : `<button class="btn" data-k="scan">${ICON.scan} Scanner l'étiquette</button>`)}
         </div>
       </div>
       ${refPhoto(info.photo)}
       ${st.given && st.given.label ? `<div class="banner info"><strong>${esc(st.given.label)}</strong> le ${fmtDT(l.removedAt)} : ce matériel a quitté la formation, il n'y a plus rien à contrôler ici.</div>` : ''}
       ${g.n ? `<div class="banner info"><strong>${g.n} pièce(s) remise(s) à ${esc(g.who)}</strong> depuis l'étape précédente. ${exp ? `Il en reste ${exp} à contrôler.` : `Il n'y a plus rien à contrôler ici : ce matériel a quitté la formation.`}</div>` : ''}
-      ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${phDef(s, pv).short} » :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
-        ${!ro && before.state ? '<button class="btn block" data-k="same">Rien n\'a changé : même état, même quantité</button>' : ''}</div>` : ''}
+      ${st.van ? `<div class="banner info stack tight" id="ck-van"><div><strong>Resté dans le camion.</strong> Pas sorti en salle : ni photo ni état à relever à cette étape.</div>
+        ${ro ? '' : `<button class="btn block" data-k="van-off">${opts.late ? 'Je le sors du camion maintenant' : 'Finalement il est sorti : faire son état des lieux'}</button>`}</div>`
+        : opts.late ? `<div class="banner info small">Sorti du camion en cours de formation${c.outAt ? ', le ' + fmtDT(c.outAt) : ''} : faites son état des lieux maintenant.</div>`
+        : !ro && !isCentre(s) && (ph === 'debut' || (ph === 'fin' && (s.phases.debut.checks[itemId] || {}).van)) ? `<button class="btn block" data-k="van-on">${ICON.van} Resté dans le camion (pas sorti)</button>` : ''}
+      ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${phDef(s, pv).short} » :</strong> ${before.van ? 'resté dans le camion' : before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
+        ${!ro && before.state && !before.van ? '<button class="btn block" data-k="same">Rien n\'a changé : même état, même quantité</button>' : ''}</div>` : ''}
 
       <div class="stack tight">
         <span class="label">${ph === 'debut' && s.prise ? 'Quantité arrivée en formation' : phDef(s, ph).qty} <span class="num">(${expWord} : ${exp})</span></span>
@@ -1394,6 +1419,8 @@ function openCheck(s, ph, startId) {
         ${nxt ? `<button class="btn ghost" data-k="done">Fermer</button><button class="btn primary" data-k="next">Suivant ›</button>`
               : '<button class="btn primary" data-k="done">Terminé</button>'}
       </div>`;
+    // Resté dans le camion : rien à saisir, on ne garde que l'en-tête, le bandeau et les boutons du bas.
+    if (st.van) [...body.children].forEach((el, i) => { if (i && el.id !== 'ck-van' && !el.classList.contains('sheet-foot')) el.remove(); });
     scroller.scrollTop = top;
     hydratePhotos(body);
   };
@@ -1426,6 +1453,12 @@ function openCheck(s, ph, startId) {
     if (k === 'next') { const n = nextId(); if (n && load(n)) draw(false); else closeSheet(sh); return; }
     if (k === 'view') { openPhoto(v, ro ? null : () => { c.photos = c.photos.filter(x => x !== v); touch(); draw(); }); return; }
     if (ro) return;
+    if (k === 'van-on') {
+      c.van = true; if (c.qty == null) c.qty = exp; delete c.outAt; touch(); buzz(12);
+      const n = nextId(); if (n && load(n)) draw(false); else closeSheet(sh);
+      return;
+    }
+    if (k === 'van-off') { c.van = false; if (opts.late) c.outAt = Date.now(); touch(); draw(); return; }
     switch (k) {
       case 'minus': c.qty = Math.max(0, (c.qty == null ? exp : c.qty) - 1); break;
       case 'plus': c.qty = (c.qty == null ? 0 : c.qty) + 1; break;
@@ -1629,6 +1662,31 @@ const ACT = {
     const s = R.s, ph = el.dataset.ph; if (!canToggle(s, ph)) return;
     s[ph] = true; if (!s.boxPlace) s.boxPlace = S.settings.boxPlace; save(); render();
   },
+  /* Ce qui n'a pas encore été contrôlé n'est pas sorti du camion : rien à photographier pour ces matériels. */
+  async 'phase-van-rest'() {
+    const s = R.s, ph = R.ph;
+    const todo = s.lines.filter(l => checkStatus(s, ph, l).kind !== 'done');
+    if (!todo.length) return;
+    if (!(await confirmBox(`${todo.length} matériel(s) pas encore contrôlé(s) : les noter « restés dans le camion » ? Pas de photo ni d'état pour eux. Vous pourrez les sortir plus tard, ou corriger chaque fiche.`, 'Restés dans le camion'))) return;
+    for (const l of todo) { const c = getCheck(s, ph, l.itemId, true); c.van = true; if (c.qty == null) c.qty = expectedQty(s, ph, l); c.at = Date.now(); }
+    buzz(20); save(); render();
+  },
+  /* Après le début : on sort du camion un matériel qui y était resté, et on fait son état des lieux à ce moment-là. */
+  'van-out'() {
+    const s = R.s, list = vanLines(s);
+    if (!list.length) return;
+    const sh = openSheet(`<div class="pad stack">
+      <h2>Sortir du matériel du camion</h2>
+      <p class="muted small">Touchez le matériel que vous sortez maintenant : vous faites son état des lieux et ses photos, et il sera recontrôlé à la fin comme le reste.</p>
+      <div class="list">${list.map(l => `<button class="item" data-id="${l.itemId}"><span class="qty-badge">${l.qty}</span><span class="item-main"><span class="item-name">${esc(lineInfo(l).name)}</span><br><span class="item-sub">${esc(lineInfo(l).code || '')}</span></span><span class="item-side"><span class="chip info">Dans le camion</span></span></button>`).join('')}</div>
+      <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Fermer</button></div>
+    </div>`);
+    sh.addEventListener('click', e => {
+      const b = e.target.closest('[data-id]'); if (!b) return;
+      closeSheet(sh, true); Geo.start(); updateGeo();
+      openCheck(s, 'debut', b.dataset.id, { late: true });
+    });
+  },
   /* Marque d'un coup comme conformes et complets tous les matériels pas encore contrôlés. */
   async 'phase-bulk'() {
     const s = R.s, ph = R.ph;
@@ -1670,10 +1728,12 @@ const ACT = {
     if (miss.length) return toast(`Il manque encore ${miss.join(' et ')}.`, 5000);
     // Le matériel entièrement remis à un collègue est noté comme tel : quantité 0, sans état à saisir.
     for (const l of s.lines) { const st = checkStatus(s, ph, l); if (st.given) Object.assign(getCheck(s, ph, l.itemId, true), st.given.label ? { qty: 0, removed: st.given.label, at: Date.now() } : { qty: 0, given: st.given.who, at: Date.now() }); }
+    // Le matériel resté dans le camion est noté comme tel : quantité inchangée, ni état ni photo.
+    for (const l of s.lines) { if (!checkStatus(s, ph, l).van) continue; const k = getCheck(s, ph, l.itemId, true); k.van = true; if (k.qty == null) k.qty = expectedQty(s, ph, l); if (!k.at) k.at = Date.now(); }
     const cs = s.lines.map(l => ({ c: p.checks[l.itemId], exp: expectedQty(s, ph, l) }));
-    const nGiven = cs.filter(x => x.c.given || x.c.removed).length;
-    const nDef = cs.filter(x => !x.c.given && !x.c.removed && x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
-    const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length - nGiven} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.${nGiven ? ` ${nGiven} sorti(s) de la formation en cours de route.` : ''}<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
+    const nGiven = cs.filter(x => x.c.given || x.c.removed).length, nVan = cs.filter(x => x.c.van).length;
+    const nDef = cs.filter(x => !x.c.given && !x.c.removed && !x.c.van && x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
+    const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length - nGiven - nVan} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.${nVan ? ` ${nVan} resté(s) dans le camion, sans photo ni état.` : ''}${nGiven ? ` ${nGiven} sorti(s) de la formation en cours de route.` : ''}<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
     const sig = await openSignature(`Valider ${phDef(s, ph).act}`, intro, s.trainer);
     if (!sig) return;
     Object.assign(p, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), signature: sig.data, signer: sig.name });
