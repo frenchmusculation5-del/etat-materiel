@@ -23,7 +23,7 @@ const toLocalInput = t => { const d = new Date(t); return `${d.getFullYear()}-${
 /* La formation de la semaine : celle dont les dates encadrent aujourd'hui. */
 function incCurrentSession() {
   const d = today();
-  return S.sessions.filter(s => s.dateStart && s.dateStart <= d && (s.dateEnd || s.dateStart) >= d).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+  return S.sessions.filter(s => !s.parentId && s.dateStart && s.dateStart <= d && (s.dateEnd || s.dateStart) >= d).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
 }
 const incSnap = it => ({ itemId: it.id, name: it.name, code: it.code || '', serial: it.serial || '', cat: it.cat || 'autre' });
 
@@ -119,7 +119,7 @@ function incidentForm(i, preset = {}) {
   const cur = i ? null : (S.sessions.find(s => s.id === preset.sessionId) || incCurrentSession());
   const v = i || { type: '', sev: 'mid', at: Date.now(), sessionId: cur ? cur.id : '', place: cur ? placeOf(cur) : '', desc: '', action: '', people: '', items: [] };
   const sel = new Map((v.items || []).map(x => [x.itemId, x]));
-  const sessions = [...S.sessions].sort((a, b) => (b.dateStart || '').localeCompare(a.dateStart || '') || b.createdAt - a.createdAt);
+  const sessions = S.sessions.filter(s => !s.parentId).sort((a, b) => (b.dateStart || '').localeCompare(a.dateStart || '') || b.createdAt - a.createdAt);
   const sh = openSheet(`<form class="pad stack" data-form="incident" data-id="${i ? i.id : ''}">
     <h2>${i ? 'Modifier l\'incident' : 'Signaler un incident'}</h2>
     <div class="stack tight"><span class="label">Que s'est-il passé ?</span>
@@ -151,7 +151,7 @@ function incidentForm(i, preset = {}) {
   /* Matériel proposé : celui de la formation choisie, plus ce qui est déjà coché. */
   function candidates() {
     const s = S.sessions.find(x => x.id === $('#f-incsession', sh).value), map = new Map();
-    if (s) for (const l of s.lines) if (!l.removedAt) { const it = S.items.find(x => x.id === l.itemId); map.set(l.itemId, it ? incSnap(it) : { itemId: l.itemId, name: l.name, code: l.code || '', serial: l.serial || '', cat: l.cat || 'autre' }); }
+    if (s) for (const l of [s, ...centreOf(s)].flatMap(x => x.lines)) if (!l.removedAt) { const it = S.items.find(x => x.id === l.itemId); map.set(l.itemId, it ? incSnap(it) : { itemId: l.itemId, name: l.name, code: l.code || '', serial: l.serial || '', cat: l.cat || 'autre' }); }
     for (const [id, x] of sel) if (!map.has(id)) map.set(id, x);
     return map;
   }

@@ -1,6 +1,6 @@
 /* Service worker : rend l'application utilisable sans réseau en salle de formation. */
-const CACHE = 'etat-materiel-v25';
-const LOCAL = ['./', 'index.html', 'styles.css', 'app.js', 'pdf.js', 'ai.js', 'stock.js', 'pdf2.js', 'incidents.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'etat-materiel-v26';
+const LOCAL = ['./', 'index.html', 'styles.css', 'app.js', 'pdf.js', 'ai.js', 'stock.js', 'pdf2.js', 'incidents.js', 'centre.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CDN = [
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',

@@ -51,14 +51,14 @@ function reportData(s, scope) {
         }
       }
       if (c.state !== 'manquant' && c.qty != null && c.qty !== r.exp[ph]) {
-        const where = PHASES[ph].label.toLowerCase(), d = c.qty - r.exp[ph];
+        const where = phDef(s, ph).label.toLowerCase(), d = c.qty - r.exp[ph];
         if (i === 0) push('q:' + ph, `Quantité différente du prévu (${where}) : ${c.qty} au lieu de ${r.exp[ph]}`, 'À corriger', ph, '');
         else push('q:' + ph, d < 0 ? `Quantité manquante (${where}) : ${c.qty} sur ${r.exp[ph]}` : `Quantité en surplus (${where}) : ${c.qty} pour ${r.exp[ph]} attendus`, d < 0 ? 'Bloquant' : 'À corriger', ph, '');
       }
     });
   }
   for (const a of anomalies) {
-    const names = a.phases.map(ph => PHASES[ph].short).join(', ');
+    const names = a.phases.map(ph => phDef(s, ph).short).join(', ');
     a.when = a.phases.length === phs.length ? (phs.length === 2 ? 'Début et fin' : 'À toutes les étapes')
       : a.phases.length === 1 && a.phases[0] === first ? names + ' uniquement'
       : names + (a.phases[0] !== first ? ' (apparu en cours)' : '');
@@ -92,13 +92,15 @@ function reportData(s, scope) {
   const added = s.lines.filter(l => l.addedAt).map(l => ({ name: lineInfo(l).name, qty: l.qty, at: l.addedAt })).sort((a, b) => a.at - b.at);
   // Les changements de la formation notés jusqu'à l'étape que couvre ce rapport.
   const changes = (s.changes || []).filter(c => c.at <= t1).sort((a, b) => a.at - b.at);
+  // Le matériel du centre utilisé pendant cette formation (option) : résumé dans le rapport de la formation.
+  const centre = centreOf(s).filter(c => c.lines.length);
   // Les incidents signalés pour cette formation (jusqu'au début seulement, pour le rapport de début).
   const incidents = (S.incidents || []).filter(i => i.sessionId === s.id && (scope !== 'debut' || i.at <= t1)).sort((a, b) => a.at - b.at);
   let verdict, tone;
-  if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${PHASES[pending].label} » n'est pas encore validée.`; tone = 'WARN'; }
-  else if (!anomalies.length) { verdict = scope === 'debut' ? 'Matériel complet et conforme au début de la formation.' : 'Matériel complet et conforme au retour.'; tone = 'OK'; }
+  if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${phDef(s, pending).label} » n'est pas encore validée.`; tone = 'WARN'; }
+  else if (!anomalies.length) { verdict = isCentre(s) ? (scope === 'debut' ? 'Matériel du centre complet et conforme à la prise.' : 'Matériel du centre rendu complet et conforme.') : scope === 'debut' ? 'Matériel complet et conforme au début de la formation.' : 'Matériel complet et conforme au retour.'; tone = 'OK'; }
   else { verdict = `${anomalies.length} anomalie(s) à traiter` + (blocking ? `, dont ${blocking} bloquante(s).` : '.'); tone = blocking ? 'BAD' : 'WARN'; }
-  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, changes, incidents, blocking, verdict, tone };
+  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, changes, incidents, centre, blocking, verdict, tone };
 }
 
 async function buildReport(s, scope) {
@@ -195,20 +197,22 @@ async function buildReport(s, scope) {
   doc.setFillColor(42, 167, 184); doc.rect(0, 38, W, 1.2, 'F');
   txt(fit(org.toUpperCase(), CW - 60, 8.5, 'bold'), M, 11, { size: 8.5, style: 'bold', color: [196, 226, 231] });
   txt('Édité le ' + fmtDT(now), W - M, 11, { size: 8.5, color: [196, 226, 231], align: 'right' });
-  const docTitle = D.scope === 'debut' ? 'État des lieux de début de formation' : D.allDone ? 'État des lieux de fin de formation' : 'Rapport d\'état des lieux du matériel';
+  const docTitle = isCentre(s) ? (D.scope === 'debut' ? 'Matériel du centre : état des lieux à la prise' : D.allDone ? 'Matériel du centre : état des lieux à la fin' : 'Matériel du centre : rapport d\'état des lieux')
+    : D.scope === 'debut' ? 'État des lieux de début de formation' : D.allDone ? 'État des lieux de fin de formation' : 'Rapport d\'état des lieux du matériel';
   txt(docTitle, M, 21.5, { size: 19, style: 'bold', color: [255, 255, 255] });
-  txt(fit(s.title, CW, 12), M, 30, { size: 12, color: [255, 255, 255] });
+  txt(fit(baseTitle(s), CW, 12), M, 30, { size: 12, color: [255, 255, 255] });
   y = 48;
 
   /* --- Bloc d'informations --- */
   const totalPhotos = phs.reduce((t, ph) => t + nPhotos(ph), 0);
-  const infos = [['Formation', s.title], ['Lieu de la formation', placeOf(s) || '-'], ['Période', periodOf(s) || '-'], ['Formateur', s.trainer || '-'],
+  const infos = [['Formation', baseTitle(s)], ['Lieu de la formation', placeOf(s) || '-'], ['Période', periodOf(s) || '-'], ['Formateur', s.trainer || '-'],
     ['Responsable destinataire', [s.manager, s.managerEmail].filter(Boolean).join(' - ') || '-'],
     ['Matériel suivi', `${D.rows.length} référence(s), ${D.sumOut} pièce(s), ${totalPhotos} photo(s)`]];
   if (s.subject || s.brand || s.client) infos.push(['Matière', [s.subject, s.brand ? 'automates ' + s.brand : ''].filter(Boolean).join(' - ') || '-'], ['Client', s.client || '-']);
   const boxUse = s.prise && s.depose ? 'Prise et dépose au box' : s.prise ? 'Prise au box, matériel conservé ensuite (pas de dépose)' : s.depose ? 'Dépose au box, matériel déjà sorti (pas de prise)' : 'Sans passage au box';
   if (usesBox(s) || s.vehicle || s.depot) infos.push(['Stock et dépôt', [s.depot ? 'Stock ' + s.depot : '', usesBox(s) ? s.boxPlace : ''].filter(Boolean).join(' - ') || '-'], ['Véhicule', s.vehicle || '-']);
-  infos.push(['Passage au box', boxUse]);
+  infos.push(isCentre(s) ? ['Matériel du centre', 'État des lieux à la prise et à la fin'] : ['Passage au box', boxUse]);
+  if (D.centre.length) infos.push(['Matériel du centre utilisé', `${D.centre.reduce((a, c) => a + c.lines.length, 0)} matériel(s) : voir le détail plus bas`]);
   if (D.sumGiven || D.added.length) infos.push(['Matériel modifié en cours de route', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
   if (D.changes.length) infos.push(['Formation modifiée en cours de route', `${D.changes.length} changement(s) : voir le détail plus bas`]);
   if (D.incidents.length) infos.push(['Incidents signalés', `${D.incidents.length} incident(s), dont ${D.incidents.filter(i => i.status !== 'closed').length} à traiter`]);
@@ -228,7 +232,7 @@ async function buildReport(s, scope) {
   /* --- Chiffres clés --- */
   const gap = D.sumIn == null ? null : D.sumIn + D.sumGiven - D.sumOut;
   const tiles = [['Références', D.rows.length, C.INK], [D.only ? 'Pièces prévues' : s.prise ? 'Pièces prises au box' : 'Pièces sorties', D.sumOut, C.INK],
-    [D.only ? 'Pièces sorties' : D.scope === 'debut' ? 'Pièces en formation' : s.depose ? 'Pièces déposées' : 'Pièces rentrées', D.sumIn == null ? '-' : D.sumIn, C.INK],
+    [D.only ? 'Pièces sorties' : D.scope === 'debut' ? 'Pièces en formation' : s.depose ? 'Pièces déposées' : isCentre(s) ? 'Pièces rendues' : 'Pièces rentrées', D.sumIn == null ? '-' : D.sumIn, C.INK],
     ['Écart', gap == null ? '-' : signed(gap), gap ? C.BAD : C.INK], ['Anomalies', D.anomalies.length, D.anomalies.length ? (D.blocking ? C.BAD : C.WARN) : C.OK]];
   const tw = (CW - 4 * 3) / 5;
   tiles.forEach((t, i) => {
@@ -244,7 +248,7 @@ async function buildReport(s, scope) {
   section('Déroulé des contrôles', `${nP} étape(s)`);
   tbl({
     head: [['Étape', 'Lieu', 'Contrôle commencé', 'Validé le', 'Durée', 'Position GPS à la validation', 'Signataire', 'Photos']],
-    body: phs.map((ph, i) => { const p = s.phases[ph]; return [`${i + 1}. ${PHASES[ph].label}`, phasePlace(s, ph) || '-', p.startedAt ? fmtDT(p.startedAt) : 'Non commencé', p.doneAt ? fmtDT(p.doneAt) : 'Non validé',
+    body: phs.map((ph, i) => { const p = s.phases[ph]; return [`${i + 1}. ${phDef(s, ph).label}`, phasePlace(s, ph) || '-', p.startedAt ? fmtDT(p.startedAt) : 'Non commencé', p.doneAt ? fmtDT(p.doneAt) : 'Non validé',
       p.doneAt && p.startedAt ? fmtDur(p.doneAt - p.startedAt) : '-', p.doneAt ? fmtGeo(p.geo) : '-', p.signer || '-', String(nPhotos(ph))]; }),
     styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.7, textColor: C.INK, lineColor: C.LINE, lineWidth: 0.15, overflow: 'linebreak', valign: 'middle' },
     columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' }, 4: { cellWidth: 15, halign: 'center' }, 7: { halign: 'center', cellWidth: 13 } },
@@ -254,7 +258,7 @@ async function buildReport(s, scope) {
   for (const ph of phs) {
     const g = s.phases[ph].geo; if (!g) continue;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...C.BR);
-    doc.textWithLink(T(`Voir sur une carte la position de validation : ${PHASES[ph].label.toLowerCase()}`), M, y, { url: `https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=18/${g.lat}/${g.lon}` });
+    doc.textWithLink(T(`Voir sur une carte la position de validation : ${phDef(s, ph).label.toLowerCase()}`), M, y, { url: `https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=18/${g.lat}/${g.lon}` });
     y += 4.3;
   }
   y += 3;
@@ -264,7 +268,7 @@ async function buildReport(s, scope) {
   const BAR = [['ok', C.OK], ['defaut', [217, 138, 0]], ['hs', C.BAD], ['manquant', [110, 20, 16]], ['none', C.LINE]];
   tbl({
     head: [['Étape', 'Conforme', 'Défaut', 'Hors service', 'Manquant', 'Non contrôlé', 'Répartition']],
-    body: phs.map(ph => { const o = D.states[ph]; return [PHASES[ph].label, String(o.ok), String(o.defaut), String(o.hs), String(o.manquant), String(o.none), '']; }),
+    body: phs.map(ph => { const o = D.states[ph]; return [phDef(s, ph).label, String(o.ok), String(o.defaut), String(o.hs), String(o.manquant), String(o.none), '']; }),
     columnStyles: { 0: { cellWidth: 36, fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { cellWidth: 46 } },
     didParseCell: data => {
       if (data.section !== 'body' || data.column.index < 1 || data.column.index > 5) return;
@@ -282,7 +286,7 @@ async function buildReport(s, scope) {
   /* --- Synthèse par catégorie --- */
   section('Synthèse par catégorie');
   tbl({
-    head: [['Catégorie', 'Références', D.only ? 'Pièces prévues' : s.prise ? 'Pièces prises' : 'Pièces sorties', D.only ? 'Pièces sorties' : D.scope === 'debut' ? 'En formation' : s.depose ? 'Pièces déposées' : 'Pièces rentrées', 'Écart', 'Anomalies']],
+    head: [['Catégorie', 'Références', D.only ? 'Pièces prévues' : s.prise ? 'Pièces prises' : 'Pièces sorties', D.only ? 'Pièces sorties' : D.scope === 'debut' ? 'En formation' : s.depose ? 'Pièces déposées' : isCentre(s) ? 'Pièces rendues' : 'Pièces rentrées', 'Écart', 'Anomalies']],
     body: [...D.cats.map(c => [c.label, String(c.refs), String(c.out), c.inn == null ? '-' : String(c.inn), c.inn == null ? '-' : signed(c.inn + c.given - c.out), String(c.anomalies)]),
       ['Total', String(D.rows.length), String(D.sumOut), D.sumIn == null ? '-' : String(D.sumIn), gap == null ? '-' : signed(gap), String(D.anomalies.length)]],
     columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' } },
@@ -300,7 +304,7 @@ async function buildReport(s, scope) {
   const phCell = c => c && c.given ? 'Remis à ' + c.given : c && c.removed ? c.removed : !c || (c.qty == null && !c.state) ? '-' : `${c.qty != null ? c.qty : '?'} - ${c.state ? STATES[c.state].label : 'à préciser'}`;
   const phCols = phs.map((_, i) => i + (nP > 2 ? 3 : 4)), ecCol = phCols[phCols.length - 1] + 1;
   tbl({
-    head: [['N°', 'Désignation', ...(nP > 2 ? [] : ['Catégorie']), 'Code / N° série', ...phs.map(ph => nP > 2 ? PHASES[ph].short : PHASES[ph].label), 'Écart']],
+    head: [['N°', 'Désignation', ...(nP > 2 ? [] : ['Catégorie']), 'Code / N° série', ...phs.map(ph => nP > 2 ? phDef(s, ph).short : phDef(s, ph).label), 'Écart']],
     body: D.rows.map((r, i) => [String(i + 1), r.info.name, ...(nP > 2 ? [] : [CATS[r.cat].label]),
       [r.info.code, r.info.serial && r.info.serial !== r.info.code ? r.info.serial : ''].filter(Boolean).join('\n'),
       ...phs.map(ph => phCell(r.ck[ph])), r.ecart == null ? '-' : signed(r.ecart)]),
@@ -354,6 +358,21 @@ async function buildReport(s, scope) {
     });
   }
 
+  /* --- Matériel du centre utilisé pendant la formation (option) : résumé de ses deux états des lieux --- */
+  for (const c of D.centre) {
+    const cd = c.phases.debut, cf = c.phases.fin;
+    const cell = (p, l) => { const k = p.checks[l.itemId]; return !k || !k.state ? '-' : `${STATES[k.state].label} (${k.qty != null ? k.qty : '?'})` + ((k.defects || []).length ? '\n' + k.defects.join(' ; ') : '') + (k.note ? '\n' + k.note : ''); };
+    section('Matériel du centre utilisé', `à partir du ${fmtDay(c.dateStart)}`);
+    tbl({
+      head: [['Désignation', 'Code', 'Qté', 'État des lieux à la prise', 'État des lieux à la fin']],
+      body: c.lines.map(l => { const info = lineInfo(l); return [info.name, info.code || '-', String(l.qty), cell(cd, l), cell(cf, l)]; }),
+      columnStyles: { 0: { cellWidth: 56, fontStyle: 'bold' }, 1: { cellWidth: 28 }, 2: { cellWidth: 11, halign: 'center' } }
+    });
+    y -= 3;
+    txt(`Prise : ${cd.status === 'done' ? 'validée le ' + fmtDT(cd.doneAt) : 'non validée'}. Fin : ${cf.status === 'done' ? 'validée le ' + fmtDT(cf.doneAt) : 'non validée'}. Les photos sont dans le rapport « Matériel du centre ».`, M, y, { size: 8, color: C.MUT });
+    y += 7;
+  }
+
   /* --- Matériel remis à un collègue pendant la formation --- */
   if (D.gifts.length) {
     section('Matériel sorti de la formation en cours de route', `${D.sumGiven} pièce(s)`);
@@ -386,7 +405,7 @@ async function buildReport(s, scope) {
   }
 
   /* --- Transport et dépôt : rangement dans la caisse du véhicule, box --- */
-  const capOf = (ph, key) => { const pf = (ph === 'fin' ? PROOF_KEPT : PROOFS[ph] || []).find(x => x.key === key); return pf ? pf.short : PHASES[ph].short; };
+  const capOf = (ph, key) => { const pf = (ph === 'fin' ? PROOF_KEPT : PROOFS[ph] || []).find(x => x.key === key); return pf ? pf.short : phDef(s, ph).short; };
   const tShots = [];
   for (const ph of phs) for (const [key, ids] of Object.entries(s.phases[ph].shots || {})) for (const id of ids) tShots.push({ id, cap: capOf(ph, key) });
   // Les étapes où l'on a regardé la caisse du véhicule : prise, dépose, ou fin de formation si le matériel est conservé.
@@ -439,7 +458,7 @@ async function buildReport(s, scope) {
     y += 13;
     const seq = phs.filter(ph => r.ck[ph] && r.ck[ph].state);
     if (seq.length) {
-      txt(fit('Évolution : ' + seq.map(ph => `${PHASES[ph].short} ${STATES[r.ck[ph].state].label.toLowerCase()} (${r.ck[ph].qty != null ? r.ck[ph].qty : '?'})`).join('  >  '), CW, 8.3), M, y, { size: 8.3 });
+      txt(fit('Évolution : ' + seq.map(ph => `${phDef(s, ph).short} ${STATES[r.ck[ph].state].label.toLowerCase()} (${r.ck[ph].qty != null ? r.ck[ph].qty : '?'})`).join('  >  '), CW, 8.3), M, y, { size: 8.3 });
       y += 4.4;
     }
     if (r.notes) {
@@ -449,7 +468,7 @@ async function buildReport(s, scope) {
     y += 1;
     const list = c => c.defects.length ? c.defects.map(x => '- ' + x).join('\n') : 'Aucun';
     tbl({
-      head: [['', ...phs.map(ph => PHASES[ph].label)]],
+      head: [['', ...phs.map(ph => phDef(s, ph).label)]],
       body: [
         ['Quantité', ...phs.map((ph, i) => cell(r.ck[ph], c => c.given ? 'Remis à ' + c.given : c.removed ? c.removed : c.qty != null ? `${c.qty} (${i ? 'attendu' : 'prévu'} : ${r.exp[ph]})` : '-'))],
         ['État', ...phs.map(ph => stLabel(r.ck[ph]))],
@@ -468,7 +487,7 @@ async function buildReport(s, scope) {
     });
     y -= 3;
     const shots = [];
-    for (const ph of phs) { const c = r.ck[ph]; if (c) for (const id of c.photos) shots.push({ id, cap: PHASES[ph].short }); }
+    for (const ph of phs) { const c = r.ck[ph]; if (c) for (const id of c.photos) shots.push({ id, cap: phDef(s, ph).short }); }
     if (shots.length) await photoGrid(shots);
     else { txt('Aucune photo pour ce matériel.', M, y + 1, { size: 8, color: C.MUT }); y += 6; }
     y += 5;
@@ -476,7 +495,7 @@ async function buildReport(s, scope) {
 
   /* --- Signatures --- */
   const bw = (CW - 10) / 3, bh = 40;
-  const boxes = [...phs.map(ph => ['Formateur - ' + PHASES[ph].label.toLowerCase(), s.phases[ph]]), ['Visa du responsable', null]];
+  const boxes = [...phs.map(ph => ['Formateur - ' + phDef(s, ph).label.toLowerCase(), s.phases[ph]]), ['Visa du responsable', null]];
   const nRows = Math.ceil(boxes.length / 3);
   ensure(nRows * (bh + 5) + 22);
   section('Signatures');
@@ -507,7 +526,7 @@ async function buildReport(s, scope) {
     txt(fit(`${org} - ${s.title}`, CW - 30, 7.5), M, H - 7.5, { size: 7.5, color: C.MUT });
     txt(`Page ${i} / ${n}`, W - M, H - 7.5, { size: 7.5, color: C.MUT, align: 'right' });
   }
-  return { doc, name: `Etat-des-lieux${D.scope === 'debut' ? '-DEBUT' : D.allDone ? '-FIN' : ''}_${slug(s.title)}_${today()}.pdf`, data: D, pages: n, title: docTitle };
+  return { doc, name: `${isCentre(s) ? 'Materiel-du-centre' : 'Etat-des-lieux'}${D.scope === 'debut' ? (isCentre(s) ? '-PRISE' : '-DEBUT') : D.allDone ? '-FIN' : ''}_${slug(baseTitle(s))}_${today()}.pdf`, data: D, pages: n, title: docTitle };
 }
 
 async function makeReport(s, scope) {
@@ -520,10 +539,10 @@ async function makeReport(s, scope) {
   const file = new File([blob], out.name, { type: 'application/pdf' });
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   const subject = `${out.title} - ${s.title}`;
-  const body = `Bonjour,\n\nVeuillez trouver ci-joint ${out.data.scope === 'debut' ? "l'état des lieux de début" : out.data.allDone ? "l'état des lieux de fin" : "le rapport d'état des lieux"} du matériel pour la formation « ${s.title} » (${placeOf(s)}, ${periodOf(s)}).\n\n${out.data.verdict}\n\nCordialement,\n${s.trainer || ''}`;
+  const body = `Bonjour,\n\nVeuillez trouver ci-joint ${out.data.scope === 'debut' ? "l'état des lieux de début" : out.data.allDone ? "l'état des lieux de fin" : "le rapport d'état des lieux"} du matériel${isCentre(s) ? ' du centre utilisé' : ''} pour la formation « ${baseTitle(s)} » (${placeOf(s)}, ${periodOf(s)}).\n\n${out.data.verdict}\n\nCordialement,\n${s.trainer || ''}`;
   const tone = out.data.tone === 'OK' ? 'ok' : out.data.tone === 'BAD' ? 'warn' : 'info';
   const sh = openSheet(`<div class="pad stack">
-    <h2>${out.data.scope === 'debut' ? 'PDF de début prêt' : out.data.allDone ? 'PDF de fin prêt' : 'Rapport intermédiaire prêt'}</h2>
+    <h2>${out.data.scope === 'debut' ? (isCentre(s) ? 'PDF de la prise prêt' : 'PDF de début prêt') : out.data.allDone ? 'PDF de fin prêt' : 'Rapport intermédiaire prêt'}</h2>
     <div class="banner ${tone}">${esc(out.data.verdict)}</div>
     <p class="muted small">${out.pages} page(s), ${(blob.size / 1048576).toFixed(1)} Mo. ${s.managerEmail ? 'Destinataire : ' + esc(s.managerEmail) : 'Aucun e-mail de responsable renseigné sur cette formation.'}</p>
     <button class="btn primary big block" data-r="send">Envoyer au responsable</button>

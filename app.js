@@ -45,6 +45,18 @@ const PHASES = {
   depose: { label: 'Dépose au box', short: 'Dépose', title: 'Dépose au box', act: 'la dépose au box', qty: 'Quantité déposée au box', photoSet: 'photoDepose',
     hint: 'Photographiez le rangement dans la caisse au retour, puis pointez ce qui rentre au box.' }
 };
+/* Matériel du centre utilisé pendant une formation (option) : deux états des lieux, à la prise et à la fin. */
+const CENTRE_PHASES = {
+  debut: { label: 'Prise du matériel du centre', short: 'Prise', title: 'État des lieux à la prise', act: 'la prise du matériel du centre', qty: 'Quantité prise', photoSet: 'photoDebut',
+    hint: 'Quantité, état et photo de chaque matériel du centre au moment où vous le prenez.' },
+  fin: { label: 'Fin d\'utilisation du matériel du centre', short: 'Fin', title: 'État des lieux à la fin', act: 'la fin d\'utilisation', qty: 'Quantité rendue au centre', photoSet: 'photoFin',
+    hint: 'Recomptez et photographiez le matériel du centre au moment où vous le rendez.' }
+};
+const isCentre = s => !!s && s.kind === 'centre';
+const phDef = (s, ph) => (isCentre(s) && CENTRE_PHASES[ph]) || PHASES[ph];
+const centreOf = s => S.sessions.filter(x => x.parentId === s.id).sort((a, b) => a.createdAt - b.createdAt);
+const parentOf = s => (s && s.parentId && S.sessions.find(x => x.id === s.parentId)) || null;
+const baseTitle = s => (parentOf(s) || s).title;
 /* Photos d'ensemble demandées à une étape, en plus des photos de chaque matériel. */
 const PROOFS = {
   prise: [{ key: 'vehicule', pos: 'after', req: 'photoVehicule', label: 'Rangement dans la caisse du véhicule', short: 'Caisse au départ',
@@ -606,7 +618,7 @@ function field(label, name, value, o = {}) {
 }
 
 function viewHome() {
-  const list = [...S.sessions].sort((a, b) => (b.dateStart || '').localeCompare(a.dateStart || '') || b.createdAt - a.createdAt);
+  const list = S.sessions.filter(s => !s.parentId).sort((a, b) => (b.dateStart || '').localeCompare(a.dateStart || '') || b.createdAt - a.createdAt);
   if (!list.length) {
     return `<div class="card empty">
       <div class="empty-ico">${ICON.list}</div>
@@ -620,11 +632,11 @@ function viewHome() {
     const st = sessStatus(s), pct = sessPercent(s);
     const dots = phasesOf(s).map(ph => {
       const p = s.phases[ph], pr = phaseProgress(s, ph);
-      return `<span class="dot ${p.status}"><i></i>${PHASES[ph].short}${p.status === 'open' ? ` ${pr.done}/${pr.total}` : ''}</span>`;
+      return `<span class="dot ${p.status}"><i></i>${phDef(s, ph).short}${p.status === 'open' ? ` ${pr.done}/${pr.total}` : ''}</span>`;
     }).join('');
     return `<a class="card sess stack tight" href="#/f/${s.id}">
       <div class="row between"><div class="card-title grow">${esc(s.title)}</div><span class="chip ${st.cls}">${st.label}</span></div>
-      <div class="muted small">${esc([s.subject && s.subject !== s.title ? s.subject : '', s.brand, s.client && !s.title.includes(s.client) ? s.client : ''].filter(Boolean).join(' · '))}</div>
+      <div class="muted small">${esc([s.subject && s.subject !== s.title ? s.subject : '', s.brand, s.client && !s.title.includes(s.client) ? s.client : '', centreOf(s).length ? 'matériel du centre' : ''].filter(Boolean).join(' · '))}</div>
       <div class="muted small">${esc([placeOf(s), periodOf(s)].filter(Boolean).join(' · '))}</div>
       <div class="progress slim"><i style="width:${pct}%"></i></div>
       <div class="dots">${dots}<span class="dots-end muted num">${s.lines.length} matériel(s)</span></div>
@@ -634,6 +646,7 @@ function viewHome() {
 }
 
 function viewSession(s) {
+  if (isCentre(s) && typeof viewCentre === 'function') return viewCentre(s);
   const phs = phasesOf(s), first = s.phases[phs[0]], last = s.phases[phs[phs.length - 1]];
   const act = s.lines.filter(l => !l.removedAt), total = act.reduce((a, l) => a + l.qty, 0), has = s.lines.length > 0;
   const noReport = first.status !== 'done', allDone = last.status === 'done';
@@ -645,14 +658,14 @@ function viewSession(s) {
     const p = s.phases[ph], pr = phaseProgress(s, ph), locked = phaseLocked(s, ph), pv = prevPhase(s, ph);
     const isCur = ph === cur && !locked;
     const hint = p.status === 'done' ? `Validé le ${fmtDT(p.doneAt)} par ${esc(p.signer)}.`
-      : locked && pv ? `Disponible quand l'étape « ${PHASES[pv].short} » est validée.` : esc(PHASES[ph].hint);
+      : locked && pv ? `Disponible quand l'étape « ${phDef(s, pv).short} » est validée.` : esc(phDef(s, ph).hint);
     const label = p.status === 'done' ? 'Consulter' : p.status === 'open' ? `Continuer (${pr.done}/${pr.total})` : 'Commencer';
     const bar = p.status === 'open' && pr.total ? `<div class="progress slim"><i style="width:${Math.round(pr.done / pr.total * 100)}%"></i></div>` : '';
     // La prise et la dépose se retirent d'un geste tant qu'elles n'ont pas commencé.
     const started = ph === 'depose' && p.status !== 'done' && !canToggle(s, ph); // dépose entamée : annulable en cas d'imprévu
     const skip = (ph === 'prise' || ph === 'depose') && (canToggle(s, ph) || started)
       ? `<button class="btn ghost small block" data-act="phase-skip" data-ph="${ph}">${ph === 'prise' ? 'J\'ai déjà le matériel : pas de prise au box' : started ? 'Changement de planning : annuler cette dépose, je garde le matériel' : 'Je garde le matériel : pas de dépose au box'}</button>` : '';
-    return step(i + 2, `${p.status === 'done' ? 'done' : ''} ${locked ? 'locked' : ''} ${isCur ? 'current' : ''}`, PHASES[ph].title, hint,
+    return step(i + 2, `${p.status === 'done' ? 'done' : ''} ${locked ? 'locked' : ''} ${isCur ? 'current' : ''}`, phDef(s, ph).title, hint,
       (locked ? '' : bar + `<a class="btn ${isCur ? 'primary' : ''} block" href="#/f/${s.id}/${ph}">${label}</a>`)
         + (ph === 'debut' && p.status === 'done' ? `<button class="btn block" data-act="report" data-scope="debut">${ICON.pdf} PDF de début à envoyer</button>` : '') + skip);
   }).join('');
@@ -693,6 +706,7 @@ function viewSession(s) {
     </div>
     ${addBack ? `<div class="row center-row">${addBack}</div>` : ''}
 
+    ${typeof centreCard === 'function' ? centreCard(s) : ''}
     ${typeof incSessionCard === 'function' ? incSessionCard(s) : ''}
 
     <button class="btn danger block" data-act="session-del">Supprimer cette formation</button>
@@ -775,7 +789,7 @@ function viewPhase(s, ph) {
     ${ro
       ? '<button class="btn ghost block" data-act="phase-reopen">Rouvrir pour corriger</button>'
       : `${missing.length ? `<p class="muted small center">Reste avant de valider : ${esc(missing.join(', '))}.</p>` : '<div class="banner ok center">Tout est contrôlé : vous pouvez valider.</div>'}
-         <button class="btn ${missing.length ? '' : 'primary'} big block" data-act="phase-validate">Valider ${PHASES[ph].act}</button>`}
+         <button class="btn ${missing.length ? '' : 'primary'} big block" data-act="phase-validate">Valider ${phDef(s, ph).act}</button>`}
   </div>
   ${ro ? '' : `<button class="fab" data-act="phase-scan">${ICON.scan} Scanner</button>`}`;
 }
@@ -901,11 +915,11 @@ function parseRoute() {
 function render() {
   R = parseRoute();
   let html, title = 'État Matériel', back = null, tab = 'home';
-  if (R.name === 'session') { html = viewSession(R.s); title = 'Formation'; back = '#/'; }
+  if (R.name === 'session') { html = viewSession(R.s); title = isCentre(R.s) ? 'Matériel du centre' : 'Formation'; back = isCentre(R.s) && R.s.parentId ? '#/f/' + R.s.parentId : '#/'; }
   else if (R.name === 'phase') {
     const p = R.s.phases[R.ph];
     if (p.status === 'todo') { p.status = 'open'; p.startedAt = Date.now(); save(); }
-    html = viewPhase(R.s, R.ph); title = PHASES[R.ph].label; back = '#/f/' + R.s.id;
+    html = viewPhase(R.s, R.ph); title = phDef(R.s, R.ph).label; back = '#/f/' + R.s.id;
   }
   else if (R.name === 'stock') { html = viewStock(); title = 'Mon stock'; tab = 'stock'; }
   else if (R.name === 'trajets') { html = viewTrajets(); title = 'Trajets'; tab = 'trajets'; }
@@ -1064,7 +1078,10 @@ const FORMS = {
     if (data.vehicle && !S.settings.vehicle) S.settings.vehicle = data.vehicle;
     if (data.depot) S.settings.lastDepot = data.depot;
     if (!s) { S.settings.defPrise = data.prise; S.settings.defDepose = data.depose; } // proposé d'office la prochaine fois
-    if (s) Object.assign(s, data);
+    if (s) {
+      Object.assign(s, data);
+      for (const c of centreOf(s)) Object.assign(c, { title: 'Matériel du centre - ' + data.title, subject: data.subject, brand: data.brand, client: data.client, place: data.place, room: data.room, trainer: data.trainer, manager: data.manager, managerEmail: data.managerEmail });
+    }
     else { s = fixSession(Object.assign({ id: uid(), createdAt: Date.now(), lines: [], phases: {} }, data)); S.sessions.push(s); }
     save(); closeSheet(form.closest('.sheet-wrap'), true);
     if (location.hash === '#/f/' + s.id) render(); else location.hash = '#/f/' + s.id;
@@ -1135,7 +1152,7 @@ function openPicker(s) {
   const draft = new Map(active.map(l => [l.itemId, l.qty]));
   const fixed = new Set(live ? active.map(l => l.itemId) : []);
   // Le matériel gardé d'une semaine sur l'autre : proposé d'un geste pour la formation suivante.
-  const mine = typeof stockState === 'function' ? [...stockState().values()].filter(x => x.moi > 0 && !draft.has(x.item.id)) : [];
+  const mine = !isCentre(s) && typeof stockState === 'function' ? [...stockState().values()].filter(x => x.moi > 0 && !draft.has(x.item.id)) : [];
   // L'étape qui recevra les photos prises ici : la première pas encore validée (début, ou prise au box).
   const phTarget = phasesOf(s).find(ph => s.phases[ph].status !== 'done') || null;
   const depots = depotList();
@@ -1144,7 +1161,7 @@ function openPicker(s) {
   let cur = null;        // photo en cours d'attribution à la main
   let saved = false;
   const sh = openSheet(`<div class="pad stack">
-    <h2>${live ? 'Matériel en cours de formation' : 'Matériel sorti'}</h2>
+    <h2>${isCentre(s) ? 'Matériel du centre utilisé' : live ? 'Matériel en cours de formation' : 'Matériel sorti'}</h2>
     <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : 'Choisissez le stock, puis cochez le matériel, scannez-le ou photographiez ses étiquettes.'}</p>
     <div class="subtabs" id="pick-dep"></div>
     <div class="actions">
@@ -1173,7 +1190,7 @@ function openPicker(s) {
     const tab = (k, label, n) => `<button data-p="dep" data-d="${esc(k)}" class="${dep === k ? 'on' : ''}">${esc(label)} <span class="num">(${n})</span></button>`;
     $('#pick-dep', sh).innerHTML = tab('all', 'Tous', S.items.length) + depots.map(d => tab(d, d, S.items.filter(i => i.depot === d).length)).join('') + tab('sel', 'Choisis', draft.size);
     $('#pick-cat', sh).innerHTML = cats.length > 1 ? [['all', 'Tout'], ...cats.map(k => [k, CATS[k].label])].map(([k, l]) => `<button data-p="cat" data-c="${k}" class="${cat === k ? 'on' : ''}">${l}</button>`).join('') : '';
-    $('#pick-photo', sh).innerHTML = cur ? `<div class="banner info stack tight"><div class="row"><img class="thumb" src="${cur.data}" alt="Photo prise"><span class="grow small"><strong>Photo prise.</strong> Cochez les matériels visibles dessus : ${cur.items.size} coché(s). Elle servira de photo de ${phTarget ? PHASES[phTarget].short.toLowerCase() : 'référence'} pour chacun.</span></div>
+    $('#pick-photo', sh).innerHTML = cur ? `<div class="banner info stack tight"><div class="row"><img class="thumb" src="${cur.data}" alt="Photo prise"><span class="grow small"><strong>Photo prise.</strong> Cochez les matériels visibles dessus : ${cur.items.size} coché(s). Elle servira de photo de ${phTarget ? phDef(s, phTarget).short.toLowerCase() : 'référence'} pour chacun.</span></div>
         <button class="btn block" data-p="photo-end">J'ai coché tout ce qui est sur la photo</button></div>`
       : photos.length ? `<p class="muted small">${photos.length} photo(s) prise(s), rattachée(s) à ${new Set(photos.flatMap(p => [...p.items])).size} matériel(s).</p>` : '';
     const items = pool.filter(i => (cat === 'all' || i.cat === cat) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
@@ -1280,7 +1297,7 @@ function openPicker(s) {
           for (const iid of ids) { const c = getCheck(s, phTarget, iid, true); if (!c.photos.includes(p.id)) { c.photos.push(p.id); linked++; } }
         }
         saved = true; save(); closeSheet(sh, true); render();
-        if (linked) toast(`Liste enregistrée. La photo sert déjà de photo de ${PHASES[phTarget].short.toLowerCase()} pour ${linked} matériel(s).`, 5000);
+        if (linked) toast(`Liste enregistrée. La photo sert déjà de photo de ${phDef(s, phTarget).short.toLowerCase()} pour ${linked} matériel(s).`, 5000);
         else if (live) toast('Liste mise à jour : le stock et les étapes suivantes en tiennent compte.', 4000);
         else toast(`${draft.size} matériel(s) sorti(s) : ils sont dès maintenant dans votre stock « Avec moi ».`, 4500);
         return;
@@ -1322,10 +1339,10 @@ function openCheck(s, ph, startId) {
     const showDefects = c.state === 'defaut' || c.state === 'hs';
     const st = checkStatus(s, ph, l), nxt = nextId(), g = givenInfo(s, ph, itemId), want = photosNeeded(info.cat);
     const pos = s.lines.findIndex(x => x.itemId === itemId) + 1;
-    const expWord = pv ? PHASES[pv].short.toLowerCase() : 'prévu';
+    const expWord = pv ? phDef(s, pv).short.toLowerCase() : 'prévu';
     body.innerHTML = `
       <div class="stack tight">
-        <div class="row between"><span class="chip info">${PHASES[ph].label}</span><span class="muted small num">${pos} / ${s.lines.length}</span></div>
+        <div class="row between"><span class="chip info">${phDef(s, ph).label}</span><span class="muted small num">${pos} / ${s.lines.length}</span></div>
         <h2>${esc(info.name)}</h2>
         <p class="muted small">${esc([CATS[info.cat] ? CATS[info.cat].label : '', info.code, info.serial ? 'N° ' + info.serial : ''].filter(Boolean).join(' · '))}</p>
         <div class="row">
@@ -1335,16 +1352,16 @@ function openCheck(s, ph, startId) {
       ${refPhoto(info.photo)}
       ${st.given && st.given.label ? `<div class="banner info"><strong>${esc(st.given.label)}</strong> le ${fmtDT(l.removedAt)} : ce matériel a quitté la formation, il n'y a plus rien à contrôler ici.</div>` : ''}
       ${g.n ? `<div class="banner info"><strong>${g.n} pièce(s) remise(s) à ${esc(g.who)}</strong> depuis l'étape précédente. ${exp ? `Il en reste ${exp} à contrôler.` : `Il n'y a plus rien à contrôler ici : ce matériel a quitté la formation.`}</div>` : ''}
-      ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${PHASES[pv].short} » :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
+      ${before ? `<div class="banner info stack tight"><div><strong>Constaté à l'étape « ${phDef(s, pv).short} » :</strong> ${before.state ? STATES[before.state].label : 'non renseigné'}, quantité ${before.qty != null ? before.qty : '–'}${before.defects.length ? '<br>' + esc(before.defects.join(' ; ')) : ''}${before.note ? '<br>« ' + esc(before.note) + ' »' : ''}</div>
         ${!ro && before.state ? '<button class="btn block" data-k="same">Rien n\'a changé : même état, même quantité</button>' : ''}</div>` : ''}
 
       <div class="stack tight">
-        <span class="label">${ph === 'debut' && s.prise ? 'Quantité arrivée en formation' : PHASES[ph].qty} <span class="num">(${expWord} : ${exp})</span></span>
+        <span class="label">${ph === 'debut' && s.prise ? 'Quantité arrivée en formation' : phDef(s, ph).qty} <span class="num">(${expWord} : ${exp})</span></span>
         <div class="row">
           <span class="stepper"><button data-k="minus" ${dis} aria-label="Moins">−</button><input id="ck-qty" type="number" inputmode="numeric" min="0" value="${c.qty != null ? c.qty : ''}" placeholder="–" ${dis} aria-label="Quantité"><button data-k="plus" ${dis} aria-label="Plus">+</button></span>
           ${!ro && c.qty !== exp ? `<button class="btn" data-k="all">Tout est là (${exp})</button>` : ''}
         </div>
-        ${c.qty != null && c.qty !== exp ? `<span class="chip bad num">Écart de ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp} par rapport à ${pv ? `l'étape « ${PHASES[pv].short} »` : 'ce qui était prévu'}</span>` : ''}
+        ${c.qty != null && c.qty !== exp ? `<span class="chip bad num">Écart de ${c.qty - exp > 0 ? '+' : ''}${c.qty - exp} par rapport à ${pv ? `l'étape « ${phDef(s, pv).short} »` : 'ce qui était prévu'}</span>` : ''}
       </div>
 
       <div class="stack tight">
@@ -1387,7 +1404,7 @@ function openCheck(s, ph, startId) {
       fmtDTs(at) + (kind === 'import' ? ' (photo importée)' : ''),
       geo ? 'GPS ' + fmtGeo(geo) : 'GPS indisponible',
       phasePlace(s, ph) || 'Lieu non renseigné',
-      `${forName}${part ? ' (' + part + ')' : ''} - ${PHASES[ph].short} - ${s.title}`
+      `${forName}${part ? ' (' + part + ')' : ''} - ${phDef(s, ph).short} - ${s.title}`
     ]);
     if (!shot) return false;
     const id = uid();
@@ -1561,8 +1578,8 @@ const ACT = {
   async 'session-del'() {
     const s = R.s;
     if (!(await confirmBox(`Supprimer « ${s.title} » avec ses contrôles et ses photos ? Le stock sera recalculé sans elle. Cette action est définitive.`, 'Supprimer', true))) return;
-    for (const id of sessionPhotoIds(s)) await DB.del('photos', id).catch(() => {});
-    S.sessions = S.sessions.filter(x => x.id !== s.id); save(); location.hash = '#/';
+    for (const x of [s, ...centreOf(s)]) for (const id of sessionPhotoIds(x)) await DB.del('photos', id).catch(() => {});
+    S.sessions = S.sessions.filter(x => x.id !== s.id && x.parentId !== s.id); save(); location.hash = '#/';
   },
   pick() { openPicker(R.s); },
   check(el) { openCheck(R.s, R.ph, el.dataset.id); },
@@ -1657,12 +1674,12 @@ const ACT = {
     const nGiven = cs.filter(x => x.c.given || x.c.removed).length;
     const nDef = cs.filter(x => !x.c.given && !x.c.removed && x.c.state !== 'ok').length, nGap = cs.filter(x => x.c.qty !== x.exp).length;
     const intro = `<div class="banner ${nDef || nGap ? 'warn' : 'ok'}">${s.lines.length - nGiven} matériel(s) contrôlé(s) : ${nDef} avec anomalie, ${nGap} écart(s) de quantité.${nGiven ? ` ${nGiven} sorti(s) de la formation en cours de route.` : ''}<br>${esc(Geo.last ? 'Position : ' + fmtGeo(Geo.last) : 'Position GPS indisponible : elle sera notée comme telle dans le rapport.')}</div>`;
-    const sig = await openSignature(`Valider ${PHASES[ph].act}`, intro, s.trainer);
+    const sig = await openSignature(`Valider ${phDef(s, ph).act}`, intro, s.trainer);
     if (!sig) return;
     Object.assign(p, { status: 'done', doneAt: Date.now(), geo: Geo.snapshot(), signature: sig.data, signer: sig.name });
     save(); buzz(40);
     const nx = nextPhase(s, ph);
-    toast(nx ? `${PHASES[ph].label} : validé. Étape suivante : ${PHASES[nx].label.toLowerCase()}.` : 'Dernière étape validée. Le rapport PDF est prêt à générer.', 4500);
+    toast(nx ? `${phDef(s, ph).label} : validé. Étape suivante : ${phDef(s, nx).label.toLowerCase()}.` : 'Dernière étape validée. Le rapport PDF est prêt à générer.', 4500);
     location.hash = '#/f/' + s.id;
     // Fin de formation validée : c'est souvent là qu'on sait enfin si le matériel repart au box ou reste avec soi.
     if (ph === 'fin' && s.depose && canToggle(s, 'depose')) setTimeout(() => { if (R.name === 'session' && R.s === s) askAfterFin(s); }, 500);
@@ -1670,7 +1687,7 @@ const ACT = {
   },
   async 'phase-reopen'() {
     const s = R.s, ph = R.ph, nx = nextPhase(s, ph);
-    if (nx && s.phases[nx].status !== 'todo') return toast(`Impossible : l'étape « ${PHASES[nx].short} » a déjà commencé.`);
+    if (nx && s.phases[nx].status !== 'todo') return toast(`Impossible : l'étape « ${phDef(s, nx).short} » a déjà commencé.`);
     if (!(await confirmBox('Rouvrir cette étape ? La signature sera effacée et il faudra valider à nouveau.', 'Rouvrir'))) return;
     Object.assign(s.phases[ph], { status: 'open', doneAt: null, signature: null, geo: null });
     save(); render();

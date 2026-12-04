@@ -38,9 +38,9 @@ function stockState() {
         else if (q < prev) { x.moi = Math.max(0, x.moi - (prev - q)); x.manquant += prev - q; } // il en manque
         else if (q > prev) { x.manquant -= Math.min(x.manquant, q - prev); x.moi += q - prev; } // retrouvé
         seen.set(k, q);
-        if (ph === 'depose') { x.moi = Math.max(0, x.moi - q); seen.set(k, 0); } // rendu au box
-        if (c.state) x.last = { state: c.state, defects: c.defects || [], note: c.note || '', at: e.at, where: `${PHASES[ph].label} · ${s.title}` };
-        x.log.push({ at: e.at, text: `${PHASES[ph].label} (${s.title}) : ${q}${c.state ? ', ' + STATES[c.state].label.toLowerCase() : ''}` });
+        if (ph === 'depose' || (ph === 'fin' && isCentre(s))) { x.moi = Math.max(0, x.moi - q); seen.set(k, 0); } // rendu au box, ou au centre
+        if (c.state) x.last = { state: c.state, defects: c.defects || [], note: c.note || '', at: e.at, where: `${phDef(s, ph).label} · ${s.title}` };
+        x.log.push({ at: e.at, text: `${phDef(s, ph).label} (${s.title}) : ${q}${c.state ? ', ' + STATES[c.state].label.toLowerCase() : ''}` });
       }
     } else if (e.type === 'pick') {
       const x = st.get(e.l.itemId); if (!x) continue;
@@ -96,11 +96,11 @@ function journal() {
       const prev = i > 0 ? s.phases[phs[i - 1]] : null;
       // Un déplacement a lieu avant le début (box → formation) et avant la dépose (formation → box).
       const km = (ph === 'debut' || ph === 'depose') && prev && prev.status === 'done' ? kmBetween(prev.geo, p.geo) : null;
-      const route = ph === 'prise' ? `${s.boxPlace || 'Box'} → véhicule${veh}`
+      const route = isCentre(s) ? `${ph === 'debut' ? 'Matériel pris au centre' : 'Matériel rendu au centre'} : ${placeOf(s) || 'centre'}` : ph === 'prise' ? `${s.boxPlace || 'Box'} → véhicule${veh}`
         : ph === 'debut' ? `Arrivée : ${placeOf(s) || 'lieu de formation'}`
         : ph === 'fin' ? `Fin sur place : ${placeOf(s) || 'lieu de formation'}`
         : `Véhicule${veh} → ${s.boxPlace || 'Box'}`;
-      out.push({ at: p.doneAt, icon: PHASE_ICON[ph], title: PHASES[ph].label, sub: s.title, route, geo: p.geo, n, km, href: '#/f/' + s.id, cls: ph });
+      out.push({ at: p.doneAt, icon: PHASE_ICON[ph], title: phDef(s, ph).label, sub: s.title, route, geo: p.geo, n, km, href: '#/f/' + s.id, cls: ph });
     });
   }
   for (const t of S.transfers) if (t.status === 'done') {

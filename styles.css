@@ -420,3 +420,9 @@ button.tile.on { border-color: var(--brand); background: var(--brand-soft); }
 .seg button.on.info { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
 .hist li a { color: inherit; text-decoration: none; display: block; }
 .banner.bad { background: var(--bad-soft); color: var(--bad); }
+
+/* ---------- Matériel du centre ---------- */
+.card.centre { border-left: 4px solid var(--brand); }
+a.subcard { display: flex; color: inherit; text-decoration: none; }
+a.subcard:active { background: var(--surface); }
+.info dd a { color: var(--brand); font-weight: 600; }
