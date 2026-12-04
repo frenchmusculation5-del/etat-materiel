@@ -400,3 +400,6 @@ button.tile.on { border-color: var(--brand); background: var(--brand-soft); }
 .steps .step .list { box-shadow: none; }
 
 .item.is-given { box-shadow: inset 4px 0 0 var(--brand); opacity: .8; }
+
+/* Pastilles de choix (matière, marque) */
+.tags.pick button.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }

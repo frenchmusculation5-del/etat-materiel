@@ -64,7 +64,8 @@ const RANGEMENT = [
 ];
 const PHOTO_MAX = 1100; // plus grand côté des photos, en pixels
 const DEFAULT_SETTINGS = { org: '', trainer: '', manager: '', managerEmail: '', photoDebut: true, photoFin: true, photoPrise: false, photoDepose: false, photoVehicule: true, defPrise: true, defDepose: true,
-  boxPlace: '', vehicle: '', depots: 'Ouest, Centre', seq: 1, catalogueStamp: '' };
+  boxPlace: '', vehicle: '', depots: 'Ouest, Centre', seq: 1, catalogueStamp: '',
+  subjects: 'Automatisme niveau 1, Automatisme niveau 2, Vue globale, Mécanique, Pneumatique, Hydraulique', brands: 'Siemens, Schneider' };
 /* Les stocks (dépôts) entre lesquels le matériel est réparti. La liste se règle dans Réglages. */
 const depotList = () => [...new Set(String(S.settings.depots || '').split(',').map(x => x.trim()).filter(Boolean))];
 const depotSelect = (name, value, emptyLabel) => `<select id="f-${name}" name="${name}"><option value="">${emptyLabel}</option>${[...new Set([...depotList(), value].filter(Boolean))].map(d => `<option value="${esc(d)}" ${d === value ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>`;
@@ -621,6 +622,7 @@ function viewHome() {
     }).join('');
     return `<a class="card sess stack tight" href="#/f/${s.id}">
       <div class="row between"><div class="card-title grow">${esc(s.title)}</div><span class="chip ${st.cls}">${st.label}</span></div>
+      <div class="muted small">${esc([s.subject && s.subject !== s.title ? s.subject : '', s.brand, s.client && !s.title.includes(s.client) ? s.client : ''].filter(Boolean).join(' · '))}</div>
       <div class="muted small">${esc([placeOf(s), periodOf(s)].filter(Boolean).join(' · '))}</div>
       <div class="progress slim"><i style="width:${pct}%"></i></div>
       <div class="dots">${dots}<span class="dots-end muted num">${s.lines.length} matériel(s)</span></div>
@@ -659,6 +661,9 @@ function viewSession(s) {
       <div class="row between"><h2 class="grow">${esc(s.title)}</h2><span class="chip ${st.cls}">${st.label}</span></div>
       <div class="progress slim"><i style="width:${pct}%"></i></div>
       <dl class="info">
+        ${s.subject ? `<dt>Matière</dt><dd>${esc(s.subject)}</dd>` : ''}
+        ${s.brand ? `<dt>Automates</dt><dd>${esc(s.brand)}</dd>` : ''}
+        ${s.client ? `<dt>Client</dt><dd>${esc(s.client)}</dd>` : ''}
         <dt>Lieu</dt><dd>${esc(placeOf(s)) || '—'}</dd>
         <dt>Dates</dt><dd>${esc(periodOf(s)) || '—'}</dd>
         ${s.depot ? `<dt>Stock</dt><dd>${esc(s.depot)}</dd>` : ''}
@@ -668,8 +673,10 @@ function viewSession(s) {
         <dt>Formateur</dt><dd>${esc(s.trainer) || '—'}</dd>
         <dt>Responsable</dt><dd>${esc([s.manager, s.managerEmail].filter(Boolean).join(' · ')) || '—'}</dd>
       </dl>
-      <div class="row"><button class="btn" data-act="session-edit">Modifier</button></div>
+      <div class="row"><button class="btn" data-act="session-edit">${s.lines.length ? 'Modifier ou signaler un changement' : 'Modifier'}</button></div>
     </div>
+    ${(s.changes || []).length ? `<div class="card stack tight"><h3>Changements en cours de formation</h3>
+      <ul class="hist">${[...s.changes].sort((a, b) => b.at - a.at).map(c => `<li><span class="muted num">${fmtDT(c.at)}</span><br><strong>${esc(c.label)} :</strong> ${esc(showVal(c.field, c.from))} → <strong>${esc(showVal(c.field, c.to))}</strong><br><span class="small">« ${esc(c.note)} »</span></li>`).join('')}</ul></div>` : ''}
 
     <div class="card steps">
       ${step(1, has ? 'done' : 'current', 'Matériel sorti',
@@ -842,6 +849,8 @@ function viewSettings() {
     <div class="card stack">
       <h3>Dépôt et véhicule</h3>
       ${setField('Vos stocks, séparés par une virgule', 'depots', 'text', 'Ex. Ouest, Centre')}
+      ${setField('Matières proposées, séparées par une virgule', 'subjects', 'text', 'Ex. Automatisme niveau 1, Pneumatique')}
+      ${setField('Marques d\'automates proposées, séparées par une virgule', 'brands', 'text', 'Ex. Siemens, Schneider')}
       ${setField('Adresse du dépôt (box) proposée par défaut', 'boxPlace', 'text', 'Ex. nom du box, ville')}
       ${setField('Véhicule proposé par défaut', 'vehicle', 'text', 'Ex. Citan AB-123-CD')}
     </div>
@@ -919,17 +928,57 @@ function render() {
 }
 
 /* ================= Formulaires ================= */
+/* Ce qu'on suit d'une formation : si l'un de ces points change une fois le matériel sorti, on le note avec un commentaire. */
+const TRACKED = [['subject', 'Matière'], ['brand', 'Automates'], ['client', 'Client'], ['title', 'Intitulé'], ['place', 'Lieu'], ['room', 'Salle'], ['dateStart', 'Premier jour'], ['dateEnd', 'Dernier jour']];
+const listOf = v => [...new Set(String(v || '').split(',').map(x => x.trim()).filter(Boolean))];
+const autoTitle = (subject, client) => [subject, client].filter(Boolean).join(' - ');
+const showVal = (k, v) => (k === 'dateStart' || k === 'dateEnd' ? fmtDay(v) : v) || '(vide)';
+/* Demande pourquoi la formation change. Renvoie le commentaire, ou null si on annule. */
+function askChangeNote(diffs) {
+  return new Promise(res => {
+    let done = false;
+    const sh = openSheet(`<div class="pad stack">
+      <h2>Changement en cours de formation</h2>
+      <div class="banner info stack tight">${diffs.map(d => `<div><strong>${esc(d.label)} :</strong> ${esc(showVal(d.field, d.from))} → <strong>${esc(showVal(d.field, d.to))}</strong></div>`).join('')}</div>
+      <div class="stack tight"><span class="label">Pourquoi ce changement ?</span>
+        <div class="tags pick">${['Demande du client', 'Changement de planning', 'Niveau des stagiaires', 'Matériel du client différent', 'Erreur sur la commande'].map(r => `<button type="button" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+        <textarea class="input" id="chg-note" placeholder="Ex. prévu en niveau 1, le client a finalement demandé du niveau 2" style="min-height:96px"></textarea>
+      </div>
+      <p class="muted small">Ce changement sera noté avec la date et votre commentaire, et repris dans le rapport PDF.</p>
+      <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn primary" data-ok="1">Enregistrer le changement</button></div>
+    </div>`, { onClose: () => { if (!done) res(null); } });
+    sh.addEventListener('click', e => {
+      const r = e.target.closest('[data-r]'), ok = e.target.closest('[data-ok]'), ta = $('#chg-note', sh);
+      if (r) { ta.value = ta.value.trim() ? ta.value.trim() + ' ' + r.dataset.r + '.' : r.dataset.r + '.'; return; }
+      if (!ok) return;
+      const note = ta.value.trim();
+      if (!note) return toast('Écrivez un mot d\'explication, ou touchez une des raisons proposées.');
+      done = true; closeSheet(sh, true); res(note);
+    });
+  });
+}
 function sessionForm(s) {
   const st = S.settings;
-  const v = s || { title: '', place: '', room: '', dateStart: today(), dateEnd: today(), trainer: st.trainer, manager: st.manager, managerEmail: st.managerEmail, notes: '', prise: st.defPrise, depose: st.defDepose, boxPlace: st.boxPlace, vehicle: st.vehicle, depot: st.lastDepot || '' };
+  const v = s || { title: '', subject: '', brand: '', client: '', place: '', room: '', dateStart: today(), dateEnd: today(), trainer: st.trainer, manager: st.manager, managerEmail: st.managerEmail, notes: '', prise: st.defPrise, depose: st.defDepose, boxPlace: st.boxPlace, vehicle: st.vehicle, depot: st.lastDepot || '' };
   const boxCheck = (ph, title, hint) => {
     const fixed = !!s && !canToggle(s, ph);
     return `<label class="check"><input id="f-${ph}" type="checkbox" name="${ph}" ${v[ph] ? 'checked' : ''} ${fixed ? 'disabled' : ''}><span><strong>${title}</strong><br><span class="muted small">${fixed ? 'Non modifiable : cette étape a déjà commencé.' : hint}</span></span></label>`;
   };
+  /* Un choix par pastilles, avec une case libre pour « autre ». */
+  const chips = (name, label, value, options, other) => `<div class="stack tight"><span class="label">${label}</span>
+      <input type="hidden" id="f-${name}" name="${name}" value="${esc(value || '')}">
+      <div class="tags pick" data-chips="f-${name}">${options.map(o => `<button type="button" data-act="f-chip" data-v="${esc(o)}" class="${o === value ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>
+      <input class="input" data-chip-other="f-${name}" value="${options.includes(value) ? '' : esc(value || '')}" placeholder="${esc(other)}" autocomplete="off">
+    </div>`;
+  const out = !!s && s.lines.length > 0;
   openSheet(`<form class="pad stack" data-form="session" data-id="${s ? s.id : ''}">
-    <h2>${s ? 'Modifier la formation' : 'Nouvelle formation'}</h2>
-    ${field('Intitulé de la formation', 'title', v.title, { required: true, placeholder: 'Ex. Automatisme niveau 1' })}
-    ${field('Lieu (site, client, adresse)', 'place', v.place, { required: true, placeholder: 'Ex. Site de Lyon' })}
+    <h2>${s ? (out ? 'Modifier ou signaler un changement' : 'Modifier la formation') : 'Nouvelle formation'}</h2>
+    ${out ? '<div class="banner info small">Le matériel est déjà sorti : si la matière, les automates, le client, le lieu ou les dates changent, l\'appli vous demandera pourquoi et le notera dans le rapport.</div>' : ''}
+    ${chips('subject', 'Matière', v.subject || '', listOf(st.subjects), 'Autre matière')}
+    ${chips('brand', 'Automates utilisés', v.brand || '', [...listOf(st.brands), 'Siemens et Schneider'], 'Autre marque, ou sans automate')}
+    ${field('Client', 'client', v.client || '', { placeholder: 'Ex. nom de l\'entreprise ou du centre' })}
+    ${field('Intitulé (facultatif)', 'title', v.title, { placeholder: 'Vide = matière et client' })}
+    ${field('Lieu (site, adresse)', 'place', v.place, { required: true, placeholder: 'Ex. Site de Lyon' })}
     ${field('Salle', 'room', v.room, { placeholder: 'Ex. Salle 2' })}
     <div class="two">${field('Premier jour', 'dateStart', v.dateStart, { type: 'date' })}${field('Dernier jour', 'dateEnd', v.dateEnd, { type: 'date' })}</div>
     <div class="subcard stack">
@@ -977,20 +1026,35 @@ function itemForm(it, preset = {}) {
 }
 
 const FORMS = {
-  session(fd, form) {
+  async session(fd, form) {
     const data = {};
-    for (const k of ['title', 'place', 'room', 'dateStart', 'dateEnd', 'trainer', 'manager', 'managerEmail', 'notes', 'boxPlace', 'vehicle', 'depot']) data[k] = String(fd.get(k) || '').trim();
+    for (const k of ['title', 'subject', 'brand', 'client', 'place', 'room', 'dateStart', 'dateEnd', 'trainer', 'manager', 'managerEmail', 'notes', 'boxPlace', 'vehicle', 'depot']) data[k] = String(fd.get(k) || '').trim();
     if (data.dateEnd && data.dateStart && data.dateEnd < data.dateStart) data.dateEnd = data.dateStart;
     let s = S.sessions.find(x => x.id === form.dataset.id);
+    // L'intitulé suit la matière et le client tant qu'on ne l'a pas écrit soi-même.
+    const wasAuto = !s || !s.title || s.title === autoTitle(s.subject, s.client);
+    if (!data.title || (s && data.title === s.title && wasAuto)) data.title = autoTitle(data.subject, data.client) || data.title || 'Formation';
     // Une étape déjà commencée ne peut plus être retirée ni ajoutée (case grisée, donc absente du formulaire).
     for (const ph of ['prise', 'depose']) data[ph] = s && !canToggle(s, ph) ? !!s[ph] : !!fd.get(ph);
+    // Matériel déjà sorti : un changement de matière, d'automates, de client, de lieu ou de dates est noté avec son explication.
+    if (s && s.lines.length) {
+      const diffs = TRACKED.filter(([k]) => (s[k] || '') !== (data[k] || '')).map(([k, label]) => ({ field: k, label, from: s[k] || '', to: data[k] || '' }));
+      const real = diffs.filter(d => d.field !== 'title' || diffs.length === 1); // l'intitulé seul compte ; sinon il suit le reste
+      if (real.length) {
+        const note = await askChangeNote(real);
+        if (note == null) return;
+        const at = Date.now();
+        s.changes = s.changes || [];
+        for (const d of real) s.changes.push(Object.assign({ at, note }, d));
+      }
+    }
     if (data.boxPlace && !S.settings.boxPlace) S.settings.boxPlace = data.boxPlace;
     if (data.vehicle && !S.settings.vehicle) S.settings.vehicle = data.vehicle;
     if (data.depot) S.settings.lastDepot = data.depot;
     if (!s) { S.settings.defPrise = data.prise; S.settings.defDepose = data.depose; } // proposé d'office la prochaine fois
     if (s) Object.assign(s, data);
     else { s = fixSession(Object.assign({ id: uid(), createdAt: Date.now(), lines: [], phases: {} }, data)); S.sessions.push(s); }
-    save(); closeSheet(null, true);
+    save(); closeSheet(form.closest('.sheet-wrap'), true);
     if (location.hash === '#/f/' + s.id) render(); else location.hash = '#/f/' + s.id;
   },
   item(fd, form) {
@@ -1510,6 +1574,14 @@ const ACT = {
     linkCode(pick, code); getCheck(s, ph, pick.id, true).scannedAt = Date.now(); save(); render(); openCheck(s, ph, pick.id);
   },
   'phase-filter'(el) { phaseFilter = el.dataset.f; render(); },
+  /* Pastille de choix dans un formulaire : une seule à la fois, un second appui la retire. */
+  'f-chip'(el) {
+    const box = el.closest('[data-chips]'), input = document.getElementById(box.dataset.chips), was = el.classList.contains('on');
+    $$('button', box).forEach(b => b.classList.remove('on'));
+    if (!was) el.classList.add('on');
+    input.value = was ? '' : el.dataset.v;
+    const other = document.querySelector(`[data-chip-other="${box.dataset.chips}"]`); if (other) other.value = '';
+  },
   async 'phase-skip'(el) {
     const s = R.s, ph = el.dataset.ph, p = s.phases[ph];
     if (p.status === 'done') return;
@@ -1664,6 +1736,12 @@ async function init() {
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'inv-q') { invQ = e.target.value; $('#inv-list').innerHTML = invListHTML(); }
+    // Case « autre » d'un choix par pastilles : ce qu'on y écrit remplace la pastille choisie.
+    if (e.target.dataset && e.target.dataset.chipOther) {
+      const id = e.target.dataset.chipOther, input = document.getElementById(id), box = document.querySelector(`[data-chips="${id}"]`);
+      if (input) input.value = e.target.value.trim();
+      if (box && e.target.value.trim()) $$('button', box).forEach(b => b.classList.remove('on'));
+    }
     // Saisies de la carte « rangement dans la caisse » : enregistrées au fil de la frappe.
     if (R.name === 'phase' && R.s.phases[R.ph].status !== 'done') {
       if (e.target.id === 'veh') { R.s.vehicle = e.target.value.trim(); save(); }

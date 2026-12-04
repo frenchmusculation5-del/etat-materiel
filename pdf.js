@@ -90,11 +90,13 @@ function reportData(s, scope) {
   for (const l of s.lines) if (l.removedAt) gifts.push({ name: lineInfo(l).name, qty: leftQty(l), to: l.removedWhy === 'box' ? 'Rendu au dépôt' : 'Gardé par le formateur, hors formation', at: l.removedAt, state: null, ref: '-' });
   gifts.sort((a, b) => a.at - b.at);
   const added = s.lines.filter(l => l.addedAt).map(l => ({ name: lineInfo(l).name, qty: l.qty, at: l.addedAt })).sort((a, b) => a.at - b.at);
+  // Les changements de la formation notés jusqu'à l'étape que couvre ce rapport.
+  const changes = (s.changes || []).filter(c => c.at <= t1).sort((a, b) => a.at - b.at);
   let verdict, tone;
   if (!allDone) { verdict = `Rapport intermédiaire : l'étape « ${PHASES[pending].label} » n'est pas encore validée.`; tone = 'WARN'; }
   else if (!anomalies.length) { verdict = scope === 'debut' ? 'Matériel complet et conforme au début de la formation.' : 'Matériel complet et conforme au retour.'; tone = 'OK'; }
   else { verdict = `${anomalies.length} anomalie(s) à traiter` + (blocking ? `, dont ${blocking} bloquante(s).` : '.'); tone = blocking ? 'BAD' : 'WARN'; }
-  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, blocking, verdict, tone };
+  return { scope: scope || '', only, phs, rows, anomalies, states, cats, allDone, sumOut, sumIn, sumGiven, gifts, added, changes, blocking, verdict, tone };
 }
 
 async function buildReport(s, scope) {
@@ -201,10 +203,12 @@ async function buildReport(s, scope) {
   const infos = [['Formation', s.title], ['Lieu de la formation', placeOf(s) || '-'], ['Période', periodOf(s) || '-'], ['Formateur', s.trainer || '-'],
     ['Responsable destinataire', [s.manager, s.managerEmail].filter(Boolean).join(' - ') || '-'],
     ['Matériel suivi', `${D.rows.length} référence(s), ${D.sumOut} pièce(s), ${totalPhotos} photo(s)`]];
+  if (s.subject || s.brand || s.client) infos.push(['Matière', [s.subject, s.brand ? 'automates ' + s.brand : ''].filter(Boolean).join(' - ') || '-'], ['Client', s.client || '-']);
   const boxUse = s.prise && s.depose ? 'Prise et dépose au box' : s.prise ? 'Prise au box, matériel conservé ensuite (pas de dépose)' : s.depose ? 'Dépose au box, matériel déjà sorti (pas de prise)' : 'Sans passage au box';
   if (usesBox(s) || s.vehicle || s.depot) infos.push(['Stock et dépôt', [s.depot ? 'Stock ' + s.depot : '', usesBox(s) ? s.boxPlace : ''].filter(Boolean).join(' - ') || '-'], ['Véhicule', s.vehicle || '-']);
   infos.push(['Passage au box', boxUse]);
-  if (D.sumGiven || D.added.length) infos.push(['Changements en cours de formation', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
+  if (D.sumGiven || D.added.length) infos.push(['Matériel modifié en cours de route', `${D.sumGiven} pièce(s) sortie(s), ${D.added.length} matériel(s) ajouté(s)`]);
+  if (D.changes.length) infos.push(['Formation modifiée en cours de route', `${D.changes.length} changement(s) : voir le détail plus bas`]);
   infos.forEach((it, i) => {
     const x = M + (i % 2) * (CW / 2), yy = y + Math.floor(i / 2) * 11;
     txt(it[0].toUpperCase(), x, yy, { size: 7, color: C.MUT, style: 'bold' });
@@ -323,6 +327,16 @@ async function buildReport(s, scope) {
   }
 
   /* --- Remarques du formateur --- */
+  /* --- Ce qui a changé dans la formation elle-même : matière, automates, client, lieu, dates --- */
+  if (D.changes.length) {
+    section('Changements de la formation en cours de route', `${D.changes.length} changement(s)`);
+    tbl({
+      head: [['Le', 'Ce qui a changé', 'Prévu', 'Finalement', 'Explication du formateur']],
+      body: D.changes.map(c => [fmtDT(c.at), c.label, (c.field === 'dateStart' || c.field === 'dateEnd' ? fmtDay(c.from) : c.from) || '-', (c.field === 'dateStart' || c.field === 'dateEnd' ? fmtDay(c.to) : c.to) || '-', c.note || '-']),
+      columnStyles: { 0: { cellWidth: 27 }, 1: { cellWidth: 26, fontStyle: 'bold' }, 2: { cellWidth: 36 }, 3: { cellWidth: 36, fontStyle: 'bold' } }
+    });
+  }
+
   /* --- Matériel remis à un collègue pendant la formation --- */
   if (D.gifts.length) {
     section('Matériel sorti de la formation en cours de route', `${D.sumGiven} pièce(s)`);
