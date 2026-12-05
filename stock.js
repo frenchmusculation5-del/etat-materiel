@@ -237,6 +237,7 @@ function openStockItem(id) {
       <div class="stack tight"><span class="label">Où il se trouve (${it.qty} à l'inventaire)</span>
         <div class="where"><span>Avec moi</span>${step('moi', moi)}</div>
         ${[...lent.entries()].map(([who, q], i) => `<div class="where"><span>Chez ${esc(who)}</span><span class="stepper sm"><button data-s="l-" data-i="${i}" aria-label="Moins">−</button><span>${q}</span><button data-s="l+" data-i="${i}" aria-label="Plus">+</button></span></div>`).join('')}
+        ${changed ? '' : [...lent.entries()].map(([who, q], i) => q > 0 ? `<button class="btn primary block" data-s="back" data-i="${i}">${ICON.take} Je l'ai récupéré de ${esc(who)}</button>` : '').join('')}
         <div class="where"><span>Manquant</span>${step('mq', manquant)}</div>
         <div class="where"><span>Au dépôt${it.depot ? ' (stock ' + esc(it.depot) + ')' : ''}</span><strong class="num">${box}</strong></div>
         <p class="muted small">Le stock suit ce que vous validez. Corrigez ici seulement si la réalité est différente${lent.size ? ' : par exemple, baissez « Chez … » si le matériel n\'y est plus' : ''}.</p>
@@ -249,6 +250,12 @@ function openStockItem(id) {
     const b = e.target.closest('[data-s]'); if (!b) return;
     const room = it.qty - lentNow(), who = b.dataset.i != null ? [...lent.keys()][+b.dataset.i] : null;
     switch (b.dataset.s) {
+      case 'back': {
+        // Récupéré sans bon de réception : il quitte le collègue et revient avec moi, en un geste.
+        const q = lent.get(who); lent.set(who, 0); moi = Math.min(it.qty - manquant - lentNow(), moi + q);
+        S.moves.push({ id: uid(), at: Date.now(), itemId: it.id, moi, manquant, note: 'récupéré de ' + who, lent: Object.fromEntries(lent) });
+        save(); buzz(20); closeSheet(sh, true); toast(`Remis dans votre stock : ${it.name}.`, 4000); render(); return;
+      }
       case 'l-': lent.set(who, Math.max(0, lent.get(who) - 1)); break;
       case 'l+': if (moi + manquant < room) lent.set(who, lent.get(who) + 1); else return toast('Tout l\'inventaire est déjà réparti.');
         break;
