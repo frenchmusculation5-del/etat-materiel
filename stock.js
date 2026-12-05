@@ -178,6 +178,12 @@ function stockListHTML(all) {
     return sub.length ? `<div class="stack tight"><div class="group-title">${CATS[cat].label} (${sub.reduce((t, x) => t + qOf(x), 0)})</div><div class="list">${sub.map(x => stockRow(x, qOf(x), x.last ? 'vu le ' + fmtDT(x.last.at).slice(0, 10) : '')).join('')}</div></div>` : '';
   }).join('');
   const empty = t => `<div class="card empty-s"><p class="muted">${t}</p></div>`;
+  // Une recherche regarde partout (avec moi, chez un collègue, au dépôt, manquant) et dit où se trouve chaque matériel.
+  if (q) {
+    const rows = all.filter(hit).sort((a, b) => a.item.name.localeCompare(b.item.name, 'fr', { numeric: true }));
+    const where = x => [x.moi ? 'avec moi : ' + x.moi : '', ...[...x.lent].map(p => `chez ${p[0]} : ${p[1]}`), x.manquant ? 'manquant : ' + x.manquant : '', x.box ? 'au dépôt : ' + x.box : ''].filter(Boolean).join(', ');
+    return rows.length ? `<div class="stack tight"><div class="group-title">Trouvé dans tout le stock (${rows.length})</div><div class="list">${rows.map(x => stockRow(x, x.item.qty, where(x))).join('')}</div></div>` : empty('Aucun matériel ne correspond à cette recherche.');
+  }
   if (stockTab === 'moi') { const rows = all.filter(x => x.moi > 0 && hit(x)); return rows.length ? byCat(rows, x => x.moi) : empty('Vous n\'avez aucun matériel avec vous pour le moment. Il arrive ici dès qu\'une prise au box ou un début de formation est validé.'); }
   if (stockTab === 'box') { const rows = all.filter(x => x.box > 0 && hit(x)); return rows.length ? byCat(rows, x => x.box) : empty('Rien au dépôt pour ce stock.'); }
   if (stockTab === 'manquant') { const rows = all.filter(x => x.manquant > 0 && hit(x)); return rows.length ? byCat(rows, x => x.manquant) : empty('Aucun matériel manquant.'); }
@@ -238,6 +244,7 @@ function openStockItem(id) {
         <div class="where"><span>Avec moi</span>${step('moi', moi)}</div>
         ${[...lent.entries()].map(([who, q], i) => `<div class="where"><span>Chez ${esc(who)}</span><span class="stepper sm"><button data-s="l-" data-i="${i}" aria-label="Moins">−</button><span>${q}</span><button data-s="l+" data-i="${i}" aria-label="Plus">+</button></span></div>`).join('')}
         ${changed ? '' : [...lent.entries()].map(([who, q], i) => q > 0 ? `<button class="btn primary block" data-s="back" data-i="${i}">${ICON.take} Je l'ai récupéré de ${esc(who)}</button>` : '').join('')}
+        ${!changed && !lentNow() && moi < it.qty ? `<button class="btn primary block" data-s="mine">${ICON.take} ${it.qty === 1 ? 'Je l\'ai avec moi' : 'J\'ai les ' + it.qty + ' avec moi'}</button>` : ''}
         <div class="where"><span>Manquant</span>${step('mq', manquant)}</div>
         <div class="where"><span>Au dépôt${it.depot ? ' (stock ' + esc(it.depot) + ')' : ''}</span><strong class="num">${box}</strong></div>
         <p class="muted small">Le stock suit ce que vous validez. Corrigez ici seulement si la réalité est différente${lent.size ? ' : par exemple, baissez « Chez … » si le matériel n\'y est plus' : ''}.</p>
@@ -252,10 +259,17 @@ function openStockItem(id) {
     switch (b.dataset.s) {
       case 'back': {
         // Récupéré sans bon de réception : il quitte le collègue et revient avec moi, en un geste.
-        const q = lent.get(who); lent.set(who, 0); moi = Math.min(it.qty - manquant - lentNow(), moi + q);
+        // S'il était aussi noté manquant, il ne l'est plus : je l'ai entre les mains.
+        const q = lent.get(who); lent.set(who, 0);
+        const room = it.qty - lentNow() - moi; manquant = Math.max(0, Math.min(manquant, room - q)); moi = Math.min(it.qty - manquant - lentNow(), moi + q);
         S.moves.push({ id: uid(), at: Date.now(), itemId: it.id, moi, manquant, note: 'récupéré de ' + who, lent: Object.fromEntries(lent) });
         save(); buzz(20); closeSheet(sh, true); toast(`Remis dans votre stock : ${it.name}.`, 4000); render(); return;
       }
+      case 'mine':
+        // Au dépôt ou noté manquant alors que je l'ai : il passe avec moi en un geste.
+        moi = it.qty; manquant = 0;
+        S.moves.push({ id: uid(), at: Date.now(), itemId: it.id, moi, manquant, note: 'je l\'ai avec moi' });
+        save(); buzz(20); closeSheet(sh, true); toast(`Remis dans votre stock : ${it.name}.`, 4000); render(); return;
       case 'l-': lent.set(who, Math.max(0, lent.get(who) - 1)); break;
       case 'l+': if (moi + manquant < room) lent.set(who, lent.get(who) + 1); else return toast('Tout l\'inventaire est déjà réparti.');
         break;
