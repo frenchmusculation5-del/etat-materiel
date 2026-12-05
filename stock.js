@@ -15,6 +15,18 @@ Object.assign(ICON, {
 /* ================= Calcul du stock ================= */
 /* Rejoue dans l'ordre tout ce qui a été validé et renvoie, pour chaque matériel :
    ce que j'ai avec moi, ce qui est chez un collègue, ce qui manque, ce qui est au box, et son dernier état connu. */
+/* Retire n pièces de chez les collègues (sauf `keep`), en commençant par celui qui en a le plus. Renvoie les noms concernés. */
+function lentTake(x, n, keep) {
+  const from = [];
+  for (const [w, q] of [...x.lent.entries()].filter(e => e[0] !== keep).sort((a, b) => b[1] - a[1])) {
+    if (n <= 0) break;
+    const c = Math.min(q, n); n -= c;
+    if (c < q) x.lent.set(w, q - c); else x.lent.delete(w);
+    from.push(w);
+  }
+  return from;
+}
+const lentSum = x => [...x.lent.values()].reduce((a, b) => a + b, 0);
 function stockState() {
   const st = new Map(S.items.map(i => [i.id, { item: i, moi: 0, manquant: 0, lent: new Map(), last: null, log: [] }]));
   const ev = [];
@@ -56,24 +68,43 @@ function stockState() {
       const t = e.t, who = t.person || 'Personne non précisée';
       for (const l of t.lines) {
         const x = st.get(l.itemId); if (!x) continue;
-        if (t.dir === 'out') { x.moi = Math.max(0, x.moi - l.qty); x.lent.set(who, (x.lent.get(who) || 0) + l.qty); }
-        else { const left = (x.lent.get(who) || 0) - l.qty; left > 0 ? x.lent.set(who, left) : x.lent.delete(who); x.moi += l.qty; }
+        let via = [];
+        if (t.dir === 'out') {
+          // Ce que je dépose vient de ce que j'ai, sinon du dépôt ; à défaut, il était noté chez un autre collègue.
+          const free = Math.max(0, x.item.qty - lentSum(x) - x.manquant);
+          x.moi = Math.max(0, x.moi - l.qty);
+          lentTake(x, l.qty - free, who);
+          x.lent.set(who, (x.lent.get(who) || 0) + l.qty);
+        } else {
+          // Ce que je reçois vient d'abord de ce que cette personne détenait, puis de ce qui était noté chez d'autres collègues
+          // (matériel rendu par un intermédiaire) : il ne doit jamais rester compté deux fois.
+          const own = Math.min(x.lent.get(who) || 0, l.qty), left = (x.lent.get(who) || 0) - own;
+          if (left > 0) x.lent.set(who, left); else x.lent.delete(who);
+          via = lentTake(x, l.qty - own, who);
+          x.moi += l.qty;
+        }
+        // Jamais plus de pièces que l'inventaire : on résorbe d'abord le manquant, puis le surplus.
+        let over = x.moi + lentSum(x) + x.manquant - x.item.qty;
+        if (over > 0) { const c = Math.min(x.manquant, over); x.manquant -= c; over -= c; }
+        if (over > 0 && t.dir === 'in') x.moi = Math.max(0, x.moi - over);
+        else if (over > 0) { const q = (x.lent.get(who) || 0) - over; if (q > 0) x.lent.set(who, q); else x.lent.delete(who); }
         for (const [k, v] of seen) {
           if (!k.endsWith(':' + l.itemId)) continue;
           if (t.dir === 'out') { const c = Math.min(v, l.qty); seen.set(k, v - c); cut.set(k, (cut.get(k) || 0) + c); }
           else { const back = Math.min(cut.get(k) || 0, l.qty); seen.set(k, v + back); cut.set(k, (cut.get(k) || 0) - back); }
         }
         if (l.state) x.last = { state: l.state, defects: l.defects || [], note: l.note || '', at: e.at, where: `${trVerb(t)} ${who}` };
-        x.log.push({ at: e.at, text: `${t.dir === 'out' ? 'Déposé chez' : 'Reçu de'} ${who} : ${l.qty}` });
+        x.log.push({ at: e.at, text: `${t.dir === 'out' ? 'Déposé chez' : 'Reçu de'} ${who} : ${l.qty}${via.length ? ' (était noté chez ' + via.join(', ') + ')' : ''}` });
       }
     } else {
       const x = st.get(e.m.itemId); if (!x) continue;
       x.moi = Math.max(0, e.m.moi | 0); x.manquant = Math.max(0, e.m.manquant | 0);
-      x.log.push({ at: e.at, text: `Correction manuelle : ${x.moi} avec moi${x.manquant ? ', ' + x.manquant + ' manquant' : ''}${e.m.note ? ' (' + e.m.note + ')' : ''}` });
+      if (e.m.lent) x.lent = new Map(Object.entries(e.m.lent).filter(p => p[1] > 0));
+      x.log.push({ at: e.at, text: `Correction manuelle : ${x.moi} avec moi${x.manquant ? ', ' + x.manquant + ' manquant' : ''}${e.m.lent ? ', ' + (Object.entries(e.m.lent).map(p => `chez ${p[0]} : ${p[1]}`).join(', ') || 'rien chez un collègue') : ''}${e.m.note ? ' (' + e.m.note + ')' : ''}` });
     }
   }
   for (const x of st.values()) {
-    x.lentTotal = [...x.lent.values()].reduce((a, b) => a + b, 0);
+    x.lentTotal = lentSum(x);
     x.box = Math.max(0, x.item.qty - x.moi - x.lentTotal - x.manquant);
   }
   return st;
@@ -189,10 +220,13 @@ function viewStock() {
 function openStockItem(id) {
   const x = stockState().get(id); if (!x) return;
   const it = x.item; let moi = x.moi, manquant = x.manquant;
+  const lent = new Map(x.lent), lentNow = () => [...lent.values()].reduce((a, b) => a + b, 0);
+  const lentChanged = () => [...lent].some(p => p[1] !== (x.lent.get(p[0]) || 0));
   const sh = openSheet('<div class="pad stack" id="si-body"></div>');
   const body = $('#si-body', sh);
   const draw = () => {
-    const box = Math.max(0, it.qty - moi - x.lentTotal - manquant), changed = moi !== x.moi || manquant !== x.manquant;
+    const box = Math.max(0, it.qty - moi - lentNow() - manquant), changed = moi !== x.moi || manquant !== x.manquant || lentChanged();
+    const mine = S.moves.filter(m => m.itemId === it.id).sort((a, b) => a.at - b.at);
     const step = (k, v) => `<span class="stepper sm"><button data-s="${k}-" aria-label="Moins">−</button><span>${v}</span><button data-s="${k}+" aria-label="Plus">+</button></span>`;
     body.innerHTML = `
       <div class="stack tight"><h2>${esc(it.name)}</h2>
@@ -202,18 +236,31 @@ function openStockItem(id) {
         : '<div class="banner info">Aucun état relevé pour ce matériel.</div>'}
       <div class="stack tight"><span class="label">Où il se trouve (${it.qty} à l'inventaire)</span>
         <div class="where"><span>Avec moi</span>${step('moi', moi)}</div>
-        ${[...x.lent.entries()].map(([who, q]) => `<div class="where"><span>Chez ${esc(who)}</span><strong class="num">${q}</strong></div>`).join('')}
+        ${[...lent.entries()].map(([who, q], i) => `<div class="where"><span>Chez ${esc(who)}</span><span class="stepper sm"><button data-s="l-" data-i="${i}" aria-label="Moins">−</button><span>${q}</span><button data-s="l+" data-i="${i}" aria-label="Plus">+</button></span></div>`).join('')}
         <div class="where"><span>Manquant</span>${step('mq', manquant)}</div>
         <div class="where"><span>Au dépôt${it.depot ? ' (stock ' + esc(it.depot) + ')' : ''}</span><strong class="num">${box}</strong></div>
-        <p class="muted small">Le stock suit ce que vous validez. Corrigez ici seulement si la réalité est différente.</p>
+        <p class="muted small">Le stock suit ce que vous validez. Corrigez ici seulement si la réalité est différente${lent.size ? ' : par exemple, baissez « Chez … » si le matériel n\'y est plus' : ''}.</p>
       </div>
       ${x.log.length ? `<div class="stack tight"><span class="label">Historique</span><ul class="hist">${x.log.slice(-6).reverse().map(l => `<li><span class="muted num">${fmtDT(l.at)}</span><br>${esc(l.text)}</li>`).join('')}</ul></div>` : ''}
+      ${mine.length && !changed ? `<button class="btn block" data-s="undo">Annuler ma dernière correction (${fmtDT(mine[mine.length - 1].at)})</button>` : ''}
       <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Fermer</button>${changed ? '<button class="btn primary" data-s="save">Enregistrer la correction</button>' : ''}</div>`;
   };
   body.addEventListener('click', e => {
     const b = e.target.closest('[data-s]'); if (!b) return;
-    const room = it.qty - x.lentTotal;
+    const room = it.qty - lentNow(), who = b.dataset.i != null ? [...lent.keys()][+b.dataset.i] : null;
     switch (b.dataset.s) {
+      case 'l-': lent.set(who, Math.max(0, lent.get(who) - 1)); break;
+      case 'l+': if (moi + manquant < room) lent.set(who, lent.get(who) + 1); else return toast('Tout l\'inventaire est déjà réparti.');
+        break;
+      case 'undo':
+        // Une correction faite par erreur s'annule : le stock est recalculé comme si elle n'avait pas eu lieu.
+        confirmBox('Annuler votre dernière correction sur ce matériel ? Le stock revient à ce qu\'il était avant.', 'Annuler la correction').then(ok => {
+          if (!ok) return;
+          const last = S.moves.filter(m => m.itemId === it.id).sort((a, b) => a.at - b.at).pop();
+          S.moves = S.moves.filter(m => m !== last);
+          save(); closeSheet(sh, true); render(); toast('Correction annulée.'); openStockItem(id);
+        });
+        return;
       case 'moi-': moi = Math.max(0, moi - 1); break;
       case 'moi+': if (moi + manquant < room) moi++; else return toast('Tout l\'inventaire est déjà réparti.');
         break;
@@ -221,7 +268,7 @@ function openStockItem(id) {
       case 'mq+': if (moi + manquant < room) manquant++; else if (moi > 0) { moi--; manquant++; } else return;
         break;
       case 'save':
-        S.moves.push({ id: uid(), at: Date.now(), itemId: it.id, moi, manquant, note: '' });
+        S.moves.push(Object.assign({ id: uid(), at: Date.now(), itemId: it.id, moi, manquant, note: '' }, lentChanged() ? { lent: Object.fromEntries(lent) } : {}));
         save(); closeSheet(sh, true); toast('Stock corrigé.'); render(); return;
     }
     draw();
@@ -490,7 +537,8 @@ FORMS.transfer = (fd, form) => {
 /* Choix du matériel d'une transmission : d'abord ce que j'ai (ou ce que la personne détient), puis le reste. */
 function openTrPicker(t) {
   const st = stockState(), draft = new Map(t.lines.map(l => [l.itemId, l.qty]));
-  const avail = x => (t.dir === 'out' ? x.moi : (x.lent.get(t.person) || 0));
+  const avail = x => (t.dir === 'out' ? x.moi : x.lentTotal);
+  const held = x => [...x.lent.entries()].map(p => `chez ${p[0]} : ${p[1]}`).join(', ') || 'pas chez un collègue';
   let q = '';
   const sh = openSheet(`<div class="pad stack">
     <h2>${t.dir === 'out' ? 'Matériel déposé' : 'Matériel reçu'}</h2>
@@ -502,10 +550,10 @@ function openTrPicker(t) {
     const nq = norm(q), rows = [...st.values()].filter(x => !nq || [x.item.name, x.item.code, x.item.serial].some(v => norm(v).includes(nq)))
       .sort((a, b) => (avail(b) > 0) - (avail(a) > 0) || a.item.name.localeCompare(b.item.name, 'fr', { numeric: true }));
     const row = x => { const on = draft.has(x.item.id), a = avail(x); return `<div class="pick ${on ? 'on' : ''}">
-        <button class="pick-main" data-p="toggle" data-id="${x.item.id}"><span class="item-name">${esc(x.item.name)}</span><br><span class="item-sub">${esc(x.item.code)} · ${t.dir === 'out' ? 'avec moi' : 'déjà transmis'} : ${a}</span></button>
+        <button class="pick-main" data-p="toggle" data-id="${x.item.id}"><span class="item-name">${esc(x.item.name)}</span><br><span class="item-sub">${esc(x.item.code)} · ${t.dir === 'out' ? 'avec moi : ' + a : esc(held(x))}</span></button>
         ${on ? `<span class="stepper sm"><button data-p="minus" data-id="${x.item.id}" aria-label="Moins">−</button><span>${draft.get(x.item.id)}</span><button data-p="plus" data-id="${x.item.id}" aria-label="Plus">+</button></span>` : ''}</div>`; };
     const first = rows.filter(x => avail(x) > 0), rest = rows.filter(x => avail(x) <= 0);
-    $('#trp-list', sh).innerHTML = (first.length ? `<div class="group-title">${t.dir === 'out' ? 'Avec moi' : 'Chez ' + esc(t.person)}</div>${first.map(row).join('')}` : '')
+    $('#trp-list', sh).innerHTML = (first.length ? `<div class="group-title">${t.dir === 'out' ? 'Avec moi' : 'Chez un collègue'}</div>${first.map(row).join('')}` : '')
       + (rest.length ? `<div class="group-title">Autre matériel</div>${rest.map(row).join('')}` : '') || '<p class="muted">Aucun résultat.</p>';
     $('[data-p="save"]', sh).textContent = `Enregistrer (${draft.size})`;
   };
@@ -641,7 +689,10 @@ Object.assign(ACT, {
     if (bad.length) return toast(`${bad.length} matériel(s) à compléter : touchez-les dans la liste.`, 4500);
     const n = t.lines.reduce((a, l) => a + l.qty, 0), res = t.lines.filter(l => l.state !== 'ok').length;
     const liveNow = t.dir === 'out' ? liveSessionsWith(t.lines.map(l => l.itemId)) : [];
+    const stNow = stockState();
+    const others = t.dir === 'in' ? [...new Set(t.lines.flatMap(l => { const x = stNow.get(l.itemId); return x && (x.lent.get(t.person) || 0) < l.qty ? [...x.lent.keys()].filter(w => w !== t.person) : []; }))] : [];
     const recap = `<div class="banner ${res ? 'warn' : 'ok'}">${t.lines.length} matériel(s), ${n} pièce(s)${res ? `, dont ${res} avec réserve` : ', tout conforme'}.</div>`
+      + (others.length ? `<div class="banner info small">Une partie de ce matériel était notée chez ${esc(others.join(', '))} : elle en sera retirée et reviendra dans votre stock.</div>` : '')
       + (liveNow.length ? `<div class="banner info small">Ce matériel sera retiré de votre stock et de la formation en cours « ${esc(liveNow[0].title)} » : il ne vous sera plus demandé à la fin.</div>` : '');
     const me = await openSignature(t.dir === 'out' ? 'Votre signature (vous remettez)' : 'Votre signature (vous recevez)', recap, S.settings.trainer);
     if (!me) return;
