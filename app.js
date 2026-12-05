@@ -146,11 +146,11 @@ const DB = {
   clear: s => DB.tx(s, 'readwrite', o => o.clear())
 };
 
-let S = { items: [], sessions: [], transfers: [], moves: [], incidents: [], settings: {} };
+let S = { items: [], sessions: [], transfers: [], moves: [], incidents: [], trash: [], settings: {} };
 /* Remet d'aplomb un état chargé (ancienne version, sauvegarde) : listes présentes, réglages complétés. */
 function fixState() {
   S.items = S.items || []; S.sessions = (S.sessions || []).map(fixSession);
-  S.transfers = S.transfers || []; S.moves = S.moves || [];
+  S.transfers = S.transfers || []; S.moves = S.moves || []; S.trash = (S.trash || []).filter(x => x && x.item && x.item.id);
   S.incidents = (S.incidents || []).map(i => Object.assign({ status: 'open', photos: [], log: [], items: [] }, i));
   S.settings = Object.assign({}, DEFAULT_SETTINGS, S.settings);
 }
@@ -206,6 +206,63 @@ function proofIssues(s, ph) {
 const vehicles = () => [...new Set([S.settings.vehicle, ...S.sessions.map(x => x.vehicle)].map(v => String(v || '').trim()).filter(Boolean))];
 /* Un matériel se retrouve par le code de son étiquette, ou à défaut par son numéro de série / de maquette. */
 const findByCode = code => { const c = norm(code); return c ? (S.items.find(i => norm(i.code) === c) || S.items.find(i => norm(i.serial) === c) || S.items.find(i => (i.alt || []).some(a => norm(a) === c))) : null; };
+/* Dernière liste lue dans catalogue.json : sert à retrouver une fiche supprimée par erreur. */
+let CAT_LIST = null;
+const catFields = r => {
+  const f = { name: String(r.name).trim(), cat: CATS[r.cat] ? r.cat : 'autre', serial: String(r.serial || '').trim(), qty: Math.max(1, parseInt(r.qty, 10) || 1), location: String(r.location || '').trim(), notes: String(r.notes || '').trim(), photo: safePhoto(r.photo) };
+  if (r.depot) f.depot = String(r.depot).trim();
+  return f;
+};
+/* Les lignes de formations et de déposes dont la fiche n'existe plus (hors matériel du centre, qui n'a pas de fiche). */
+function orphanLines() {
+  const have = new Set(S.items.map(i => i.id));
+  return [...S.sessions.flatMap(s => s.lines), ...S.transfers.flatMap(x => x.lines)].filter(l => !l.ext && !have.has(l.itemId));
+}
+/* L'ancien identifiant d'une fiche supprimée, d'après son code : la remettre avec lui retrouve son stock et son historique. */
+const orphanId = code => { const c = norm(code), l = c ? orphanLines().find(x => norm(x.code) === c) : null; return l ? l.itemId : null; };
+/* Tout ce qui a été supprimé de l'inventaire et peut y revenir : la corbeille, puis ce que le catalogue
+   ou d'anciennes formations connaissent encore. */
+function lostItems() {
+  const ids = new Set(S.items.map(i => i.id)), codes = new Set(S.items.map(i => norm(i.code)).filter(Boolean)), out = [];
+  const push = (item, src, at) => {
+    const c = norm(item.code);
+    if (ids.has(item.id) || (c && codes.has(c))) return;
+    ids.add(item.id); if (c) codes.add(c);
+    out.push({ item, src, at: at || 0 });
+  };
+  for (const x of S.trash || []) push(x.item, 'trash', x.at);
+  for (const r of CAT_LIST || []) if (r && r.name && r.code) push(Object.assign({ id: orphanId(r.code) || uid(), code: String(r.code).trim() }, catFields(r)), 'cat');
+  for (const l of orphanLines()) push({ id: l.itemId, code: l.code || '', name: l.name || 'Matériel sans nom', cat: CATS[l.cat] ? l.cat : 'autre', serial: l.serial || '', qty: Math.max(1, l.qty || 1), location: '', notes: '', photo: '' }, 'line');
+  return out;
+}
+function restoreItem(x) {
+  if (S.items.some(i => i.id === x.item.id)) return;
+  S.items.push(x.item);
+  S.trash = (S.trash || []).filter(a => a.item.id !== x.item.id);
+}
+function openTrash() {
+  const sh = openSheet('<div class="pad stack" id="trash-body"></div>', { onClose: render });
+  const body = $('#trash-body', sh);
+  const SRC = { trash: x => 'Supprimé le ' + fmtDT(x.at), cat: () => 'Supprimé, encore au catalogue', line: () => 'Supprimé, utilisé dans une formation ou une dépose' };
+  const draw = () => {
+    const list = lostItems();
+    body.innerHTML = `<h2>Matériel supprimé</h2>
+      <p class="muted small">Touchez « Remettre » pour le faire revenir dans l'inventaire. Il retrouve sa place dans le stock et son historique.</p>
+      ${list.length ? `<div class="list">${list.map(x => `<div class="item"><span class="item-main"><span class="item-name">${esc(x.item.name)}</span><br><span class="item-sub">${esc([x.item.code, SRC[x.src](x)].filter(Boolean).join(' · '))}</span></span>
+        <span class="item-side"><button class="btn primary" data-r="${esc(x.item.id)}">Remettre</button></span></div>`).join('')}</div>
+        ${list.length > 1 ? `<button class="btn block" data-r="*">Tout remettre (${list.length})</button>` : ''}` : '<div class="banner ok">Rien à remettre : tout votre matériel est dans l\'inventaire.</div>'}
+      <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Fermer</button></div>`;
+  };
+  body.addEventListener('click', e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    const list = lostItems(), pick = b.dataset.r === '*' ? list : list.filter(x => x.item.id === b.dataset.r);
+    if (!pick.length) return;
+    pick.forEach(restoreItem); save(); buzz(20);
+    toast(pick.length > 1 ? `${pick.length} matériels remis dans l'inventaire.` : `Remis dans l'inventaire : ${pick[0].item.name}.`);
+    draw();
+  });
+  draw();
+}
 /* Étiquette déjà collée par la société (QR ou code-barres) : on la retient comme code secondaire de la fiche. */
 function linkCode(it, code) {
   const c = String(code).trim(); it.alt = it.alt || [];
@@ -853,6 +910,7 @@ function viewInventory() {
       <button class="btn" data-act="labels">Étiquettes</button>
       <button class="btn" data-act="sync">Synchro</button>
     </div>
+    ${lostItems().length ? `<button class="btn block" data-act="trash-open">Matériel supprimé (${lostItems().length}) : voir et remettre</button>` : ''}
     <div class="stack" id="inv-list">${invListHTML()}</div>
   </div>
   ${S.items.length ? '<button class="fab" data-act="item-new">+ Ajouter</button>' : ''}`;
@@ -1528,19 +1586,20 @@ async function syncCatalogue(manual) {
     const res = await fetch('catalogue.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('http');
     const txt = await res.text(), stampNow = hashText(txt);
-    if (!manual && stampNow === S.settings.catalogueStamp) return;
     const data = JSON.parse(txt);
     const list = Array.isArray(data) ? data : (data.items || []);
+    const known = !!CAT_LIST; CAT_LIST = list;
+    if (!manual && stampNow === S.settings.catalogueStamp) { if (!known && R.name === 'materiel' && lostItems().length) render(); return; }
     let add = 0, upd = 0;
     for (const r of list) {
       if (!r || !r.name) continue;
-      const f = { name: String(r.name).trim(), cat: CATS[r.cat] ? r.cat : 'autre', serial: String(r.serial || '').trim(), qty: Math.max(1, parseInt(r.qty, 10) || 1), location: String(r.location || '').trim(), notes: String(r.notes || '').trim(), photo: safePhoto(r.photo) };
-      if (r.depot) f.depot = String(r.depot).trim();
+      const f = catFields(r);
       if (f.photo) fetch(f.photo).catch(() => {}); // met la photo en réserve pour le hors ligne
       const ex = r.code ? findByCode(r.code) : S.items.find(i => i.name === f.name && (i.serial || '') === f.serial);
       if (ex) {
         if (Object.keys(f).some(k => (ex[k] || '') !== (f[k] || ''))) { Object.assign(ex, f); upd++; }
-      } else { S.items.push(Object.assign({ id: uid(), code: r.code ? String(r.code).trim() : (f.serial && !findByCode(f.serial) ? f.serial : nextCode()) }, f)); add++; }
+      } else if (r.code && (S.trash || []).some(x => norm(x.item.code) === norm(r.code))) { continue; // supprimé exprès : il attend dans « Matériel supprimé »
+      } else { S.items.push(Object.assign({ id: (r.code && orphanId(r.code)) || uid(), code: r.code ? String(r.code).trim() : (f.serial && !findByCode(f.serial) ? f.serial : nextCode()) }, f)); add++; }
     }
     let del = 0;
     for (const code of (Array.isArray(data.retirer) ? data.retirer : [])) {
@@ -1754,11 +1813,15 @@ const ACT = {
   },
   report(el) { if (typeof makeReport === 'function') makeReport(R.s, (el && el.dataset.scope) || ''); },
   'item-new'() { itemForm(null); },
+  'trash-open'() { openTrash(); },
   'item-edit'(el) { itemForm(S.items.find(i => i.id === el.dataset.id)); },
   async 'item-del'(el) {
     const it = S.items.find(i => i.id === el.dataset.id); if (!it) return;
-    if (!(await confirmBox(`Supprimer « ${it.name} » de l'inventaire ? Les rapports déjà faits le conservent.`, 'Supprimer', true))) return;
-    S.items = S.items.filter(i => i.id !== it.id); save(); closeSheet(null, true); render();
+    if (!(await confirmBox(`Supprimer « ${it.name} » de l'inventaire ? Vous pourrez le remettre depuis « Matériel supprimé », dans l'onglet Matériel.`, 'Supprimer', true))) return;
+    S.items = S.items.filter(i => i.id !== it.id);
+    S.trash = [...(S.trash || []).filter(x => x.item.id !== it.id), { item: it, at: Date.now() }];
+    save(); closeSheet(null, true); render();
+    toast('Supprimé. Pour le remettre : bouton « Matériel supprimé », en haut de l\'onglet Matériel.', 5000);
   },
   async 'item-scan-code'() {
     const code = await openScanner('Scannez le code à associer');
@@ -1791,7 +1854,7 @@ const ACT = {
   backup() { exportBackup(); },
   async wipe() {
     if (!(await confirmBox('Effacer tout le matériel, toutes les formations, les transmissions, les incidents et toutes les photos de ce téléphone ? Cette action est définitive.', 'Tout effacer', true))) return;
-    S = { items: [], sessions: [], transfers: [], moves: [], incidents: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
+    S = { items: [], sessions: [], transfers: [], moves: [], incidents: [], trash: [], settings: Object.assign({}, S.settings, { seq: 1, catalogueStamp: '' }) };
     await DB.clear('photos').catch(() => {}); photoCache.clear(); await save();
     await DB.del('kv', 'aiKey').catch(() => {}); // la clé d'analyse part avec le reste
     toast('Données effacées.'); location.hash = '#/'; render();
