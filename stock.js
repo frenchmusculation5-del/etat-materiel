@@ -131,16 +131,16 @@ function journal() {
         : ph === 'debut' ? `Arrivée : ${placeOf(s) || 'lieu de formation'}`
         : ph === 'fin' ? `Fin sur place : ${placeOf(s) || 'lieu de formation'}`
         : `Véhicule${veh} → ${s.boxPlace || 'Box'}`;
-      out.push({ at: p.doneAt, icon: PHASE_ICON[ph], title: phDef(s, ph).label, sub: s.title, route, geo: p.geo, n, km, href: '#/f/' + s.id, cls: ph });
+      out.push({ at: p.doneAt, icon: PHASE_ICON[ph], title: phDef(s, ph).label, sub: s.title, route, geo: p.geo, n, km, href: '#/f/' + s.id, cls: ph, kind: 'phase', id: s.id, ph });
     });
   }
   for (const t of S.transfers) if (t.status === 'done') {
     out.push({ at: t.doneAt, icon: t.dir === 'out' ? 'give' : 'take', title: `${trVerb(t)} ${t.person || '?'}`, sub: trRef(t),
-      route: t.place || '', geo: t.geo, n: t.lines.reduce((a, l) => a + l.qty, 0), km: null, href: '#/t/' + t.id, cls: 'tr' });
+      route: t.place || '', geo: t.geo, n: t.lines.reduce((a, l) => a + l.qty, 0), km: null, href: '#/t/' + t.id, cls: 'tr', kind: 'tr', id: t.id });
   }
   for (const m of S.moves) {
     const it = S.items.find(i => i.id === m.itemId);
-    out.push({ at: m.at, icon: 'edit', title: 'Correction du stock', sub: it ? it.name : 'Matériel supprimé', route: m.note || '', geo: null, n: null, km: null, href: '#/stock', cls: 'adj' });
+    out.push({ at: m.at, icon: 'edit', title: 'Correction du stock', sub: it ? it.name : 'Matériel supprimé', route: m.note || '', geo: null, n: null, km: null, href: '#/stock', cls: 'adj', kind: 'adj', id: m.id || String(m.at) });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -427,7 +427,7 @@ function viewTrajets() {
       <div class="tile soft"><strong class="num">${km >= 1 ? '≈ ' + Math.round(km) : '–'}</strong><span>km à vol d'oiseau</span></div>
     </div>
     ${[...days.entries()].map(([d, list]) => `<div class="stack tight"><div class="group-title">${esc(d)}</div><div class="card timeline">${list.map(e => `
-      <a class="tl ${e.cls}" href="${e.href}">
+      <a class="tl ${e.cls}" href="#/trajets" data-act="mv-open" data-kind="${e.kind}" data-id="${esc(e.id)}" data-ph="${e.ph || ''}">
         <span class="tl-ico">${ICON[e.icon] || ICON.route}</span>
         <span class="grow">
           <span class="row between"><strong>${esc(e.title)}</strong><span class="muted small num">${fmtTime(e.at)}</span></span>
@@ -436,9 +436,80 @@ function viewTrajets() {
           <br><span class="muted small num">${[e.n != null ? e.n + ' pièce(s)' : '', e.km != null && e.km >= 0.5 ? '≈ ' + Math.round(e.km) + ' km depuis l\'étape précédente' : '', e.geo ? 'GPS ±' + e.geo.acc + ' m' : ''].filter(Boolean).join(' · ')}</span>
         </span>
       </a>`).join('')}</div></div>`).join('')}
+    <p class="muted small center">Touchez un mouvement pour voir son détail, le corriger ou l'annuler.</p>
     <p class="muted small center">Les distances sont calculées en ligne droite entre deux positions GPS validées : la route réelle est plus longue.</p>
   </div>`;
 }
+
+/* Détail d'un mouvement du journal : ce qui a bougé, et de quoi le corriger ou l'annuler sans chercher ailleurs. */
+function openMove(kind, id, ph) {
+  const foot = '<div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Fermer</button></div>';
+  const chip = st => (st && STATES[st] ? `<span class="chip ${STATES[st].cls}">${STATES[st].label}</span>` : '');
+  const row = (name, qty, side) => `<div class="item"><span class="qty-badge">${qty}</span><span class="item-main"><span class="item-name">${esc(name)}</span></span><span class="item-side">${side || ''}</span></div>`;
+  const go = (sh, hash) => { closeSheet(sh, true); location.hash = hash; };
+  if (kind === 'adj') {
+    const m = S.moves.find(x => (x.id || String(x.at)) === id); if (!m) return;
+    const it = S.items.find(i => i.id === m.itemId);
+    const sh = openSheet(`<div class="pad stack">
+      <div class="stack tight"><h2>Correction du stock</h2><p class="muted small">${fmtDT(m.at)}</p></div>
+      <dl class="info"><dt>Matériel</dt><dd>${esc(it ? it.name : 'Matériel supprimé')}</dd>
+        <dt>Avec moi</dt><dd>${m.moi | 0}</dd>
+        ${m.manquant ? `<dt>Manquant</dt><dd>${m.manquant | 0}</dd>` : ''}
+        ${m.lent ? Object.entries(m.lent).map(p => `<dt>Chez ${esc(p[0])}</dt><dd>${p[1]}</dd>`).join('') : ''}
+        ${m.note ? `<dt>Remarque</dt><dd>${esc(m.note)}</dd>` : ''}</dl>
+      <p class="muted small">Si cette correction était une erreur, annulez-la : le stock est recalculé comme si elle n'avait pas eu lieu.</p>
+      <button class="btn danger block" data-m="undo">Annuler cette correction</button>
+      ${it ? '<button class="btn block" data-m="item">Voir où se trouve ce matériel</button>' : ''}
+      ${foot}</div>`);
+    sh.addEventListener('click', async e => {
+      const b = e.target.closest('[data-m]'); if (!b) return;
+      if (b.dataset.m === 'item') { closeSheet(sh, true); openStockItem(it.id); return; }
+      if (!(await confirmBox('Annuler cette correction ? Le stock revient à ce qu\'il était sans elle.', 'Annuler la correction', true))) return;
+      S.moves = S.moves.filter(x => x !== m); save(); closeSheet(sh, true); render(); toast('Correction annulée : le stock est recalculé.');
+    });
+    return;
+  }
+  if (kind === 'tr') {
+    const t = S.transfers.find(x => x.id === id); if (!t) return;
+    const word = t.dir === 'out' ? 'dépose' : 'réception';
+    const sh = openSheet(`<div class="pad stack">
+      <div class="stack tight"><h2>${trVerb(t)} ${esc(t.person || '?')}</h2><p class="muted small">${esc([fmtDT(t.doneAt || t.createdAt), t.place, trRef(t)].filter(Boolean).join(' · '))}</p></div>
+      <div class="list">${t.lines.map(l => row(lineInfo(l).name, l.qty, chip(l.state))).join('')}</div>
+      <p class="muted small">${t.dir === 'out' ? 'Ce matériel a quitté votre stock pour aller chez ce collègue.' : 'Ce matériel est revenu dans votre stock.'} Si c'était une erreur, supprimez ce mouvement : le stock est recalculé sans lui.</p>
+      <button class="btn primary block" data-m="open">Ouvrir la ${word} (voir, corriger, PDF)</button>
+      <button class="btn danger block" data-m="del">Supprimer ce mouvement</button>
+      ${foot}</div>`);
+    sh.addEventListener('click', async e => {
+      const b = e.target.closest('[data-m]'); if (!b) return;
+      if (b.dataset.m === 'open') return go(sh, '#/t/' + t.id);
+      if (!(await confirmBox(`Supprimer cette ${word} et ses photos ? Le bon signé sera perdu et le stock recalculé sans elle.`, 'Supprimer', true))) return;
+      for (const pid of trPhotoIds(t)) await DB.del('photos', pid).catch(() => {});
+      S.transfers = S.transfers.filter(x => x.id !== t.id); save(); closeSheet(sh, true); render(); toast(`${t.dir === 'out' ? 'Dépose supprimée' : 'Réception supprimée'} : le stock est recalculé.`);
+    });
+    return;
+  }
+  const s = S.sessions.find(x => x.id === id); if (!s || !s.phases[ph]) return;
+  const p = s.phases[ph];
+  const rows = s.lines.map(l => {
+    const c = p.checks[l.itemId]; if (!c) return '';
+    return row(lineInfo(l).name, c.qty == null ? '–' : c.qty, c.van ? '<span class="chip info wrap">Dans le camion</span>' : c.given ? `<span class="chip info wrap">Remis à ${esc(c.given)}</span>` : chip(c.state));
+  }).join('');
+  const sh = openSheet(`<div class="pad stack">
+    <div class="stack tight"><h2>${esc(phDef(s, ph).label)}</h2><p class="muted small">${esc(s.title)}</p></div>
+    <dl class="info"><dt>Validé le</dt><dd>${fmtDT(p.doneAt)}</dd>
+      ${p.signer ? `<dt>Signataire</dt><dd>${esc(p.signer)}</dd>` : ''}
+      <dt>Position</dt><dd>${p.geo ? 'GPS ±' + p.geo.acc + ' m' : 'GPS indisponible'}</dd></dl>
+    ${rows ? `<div class="list">${rows}</div>` : ''}
+    <p class="muted small">Pour corriger cette étape, ouvrez-la puis touchez « Rouvrir pour corriger ».</p>
+    <button class="btn primary block" data-m="step">Ouvrir cette étape (voir ou corriger)</button>
+    <button class="btn block" data-m="sess">Ouvrir la formation</button>
+    ${foot}</div>`);
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    go(sh, b.dataset.m === 'step' ? `#/f/${s.id}/${ph}` : '#/f/' + s.id);
+  });
+}
+Object.assign(ACT, { 'mv-open'(el) { openMove(el.dataset.kind, el.dataset.id, el.dataset.ph); } });
 
 /* ================= Onglet Dépose : la liste des déposes à un collègue ================= */
 /* Où en est une dépose : collègue renseigné, matériel choisi, états complets, signatures. */
