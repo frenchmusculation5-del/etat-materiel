@@ -1225,17 +1225,19 @@ function openPicker(s) {
   const draft = new Map(active.map(l => [l.itemId, l.qty]));
   const fixed = new Set(live ? active.map(l => l.itemId) : []);
   // Le matériel gardé d'une semaine sur l'autre : proposé d'un geste pour la formation suivante.
-  const mine = !isCentre(s) && typeof stockState === 'function' ? [...stockState().values()].filter(x => x.moi > 0 && !draft.has(x.item.id)) : [];
+  // C'est aussi le premier onglet proposé : on reprend ce qu'on a sous la main plutôt que de le rechercher dans tout le stock.
+  const withMe = new Map(!isCentre(s) && typeof stockState === 'function' ? [...stockState().values()].filter(x => x.moi > 0).map(x => [x.item.id, x.moi]) : []);
+  const mineLeft = () => S.items.filter(i => withMe.has(i.id) && !draft.has(i.id));
   // L'étape qui recevra les photos prises ici : la première pas encore validée (début, ou prise au box).
   const phTarget = phasesOf(s).find(ph => s.phases[ph].status !== 'done') || null;
   const depots = depotList();
-  let q = '', cat = 'all', dep = depots.includes(s.depot) ? s.depot : depots.includes(S.settings.lastDepot) ? S.settings.lastDepot : 'all';
+  let q = '', cat = 'all', dep = !live && withMe.size ? 'moi' : depots.includes(s.depot) ? s.depot : depots.includes(S.settings.lastDepot) ? S.settings.lastDepot : 'all';
   const photos = [];     // photos de groupe prises ici : { id, data, items:Set }
   let cur = null;        // photo en cours d'attribution à la main
   let saved = false;
   const sh = openSheet(`<div class="pad stack">
     <h2>${isCentre(s) ? 'Matériel du centre utilisé' : live ? 'Matériel en cours de formation' : 'Matériel sorti'}</h2>
-    <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : 'Choisissez le stock, puis cochez le matériel, scannez-le ou photographiez ses étiquettes.'}</p>
+    <p class="muted small">${live ? 'Cochez ce que vous ajoutez, décochez ce qui quitte la formation. Ce qui a déjà été contrôlé reste dans le rapport.' : (withMe.size ? 'L\'onglet « Avec moi » montre ce que vous avez déjà : reprenez-le d\'abord. ' : '') + 'Choisissez le stock, puis cochez le matériel, scannez-le ou photographiez ses étiquettes.'}</p>
     <div class="subtabs" id="pick-dep"></div>
     <div class="actions">
       <button class="btn" data-p="scan">${ICON.scan} Scanner à la chaîne</button>
@@ -1244,7 +1246,7 @@ function openPicker(s) {
     <div id="pick-photo"></div>
     <input class="input" id="pick-q" type="search" placeholder="Rechercher un nom, un code, un numéro">
     <div class="filters" id="pick-cat"></div>
-    ${mine.length ? `<button class="btn block" data-p="mine">Reprendre tout ce que j'ai déjà avec moi (${mine.length})</button>` : ''}
+    <div id="pick-mine"></div>
     <div class="stack tight" id="pick-list"></div>
     <div class="sheet-foot"><button class="btn ghost" data-act="sheet-close">Annuler</button><button class="btn primary" data-p="save"></button></div>
   </div>`, { onClose: () => { if (!saved) cleanup(); } });
@@ -1254,30 +1256,33 @@ function openPicker(s) {
     for (const p of photos) await DB.del('photos', p.id).catch(() => {});
     render();
   }
-  const inDep = i => dep === 'all' || (dep === 'sel' ? draft.has(i.id) : (i.depot || '') === dep);
+  const inDep = i => dep === 'all' || (dep === 'sel' ? draft.has(i.id) : dep === 'moi' ? withMe.has(i.id) : (i.depot || '') === dep);
+  const anyDep = () => dep === 'all' || dep === 'sel' || dep === 'moi';
   const add = (item, qty) => { if (!draft.has(item.id)) draft.set(item.id, qty == null ? item.qty : qty); if (cur) cur.items.add(item.id); };
   const draw = () => {
     const nq = norm(q), pool = S.items.filter(inDep);
     const cats = Object.keys(CATS).filter(k => pool.some(i => i.cat === k));
     if (cat !== 'all' && !cats.includes(cat)) cat = 'all';
     const tab = (k, label, n) => `<button data-p="dep" data-d="${esc(k)}" class="${dep === k ? 'on' : ''}">${esc(label)} <span class="num">(${n})</span></button>`;
-    $('#pick-dep', sh).innerHTML = tab('all', 'Tous', S.items.length) + depots.map(d => tab(d, d, S.items.filter(i => i.depot === d).length)).join('') + tab('sel', 'Choisis', draft.size);
+    const left = mineLeft().length;
+    $('#pick-mine', sh).innerHTML = left ? `<button class="btn ${dep === 'moi' ? 'primary' : ''} block" data-p="mine">Prendre tout ce que j'ai avec moi (${left})</button>` : '';
+    $('#pick-dep', sh).innerHTML = (withMe.size ? tab('moi', 'Avec moi', withMe.size) : '') + tab('all', 'Tous', S.items.length) + depots.map(d => tab(d, d, S.items.filter(i => i.depot === d).length)).join('') + tab('sel', 'Choisis', draft.size);
     $('#pick-cat', sh).innerHTML = cats.length > 1 ? [['all', 'Tout'], ...cats.map(k => [k, CATS[k].label])].map(([k, l]) => `<button data-p="cat" data-c="${k}" class="${cat === k ? 'on' : ''}">${l}</button>`).join('') : '';
     $('#pick-photo', sh).innerHTML = cur ? `<div class="banner info stack tight"><div class="row"><img class="thumb" src="${cur.data}" alt="Photo prise"><span class="grow small"><strong>Photo prise.</strong> Cochez les matériels visibles dessus : ${cur.items.size} coché(s). Elle servira de photo de ${phTarget ? phDef(s, phTarget).short.toLowerCase() : 'référence'} pour chacun.</span></div>
         <button class="btn block" data-p="photo-end">J'ai coché tout ce qui est sur la photo</button></div>`
       : photos.length ? `<p class="muted small">${photos.length} photo(s) prise(s), rattachée(s) à ${new Set(photos.flatMap(p => [...p.items])).size} matériel(s).</p>` : '';
     const items = pool.filter(i => (cat === 'all' || i.cat === cat) && (!nq || [i.name, i.code, i.serial].some(v => norm(v).includes(nq))))
-      .sort((a, b) => (fixed.has(b.id) - fixed.has(a.id)) || a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
+      .sort((a, b) => (fixed.has(b.id) - fixed.has(a.id)) || (withMe.has(b.id) - withMe.has(a.id)) || a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
     $('#pick-list', sh).innerHTML = S.items.length ? (items.map(i => {
       const on = draft.has(i.id), kept = fixed.has(i.id), shot = photos.some(p => p.items.has(i.id));
       const side = !on ? (kept ? '<span class="chip warn">Sera retiré</span>' : '')
         : kept ? '<span class="chip ok">Dans la formation</span>'
         : `<span class="stepper sm"><button data-p="minus" data-id="${i.id}" aria-label="Moins">−</button><span>${draft.get(i.id)}</span><button data-p="plus" data-id="${i.id}" aria-label="Plus">+</button></span>`;
       return `<div class="pick ${on ? 'on' : ''}">
-        <button class="pick-main" data-p="toggle" data-id="${i.id}"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${esc([CATS[i.cat].label, i.code, i.depot ? 'Stock ' + i.depot : '', shot ? 'photo prise' : ''].filter(Boolean).join(' · '))}</span></button>
+        <button class="pick-main" data-p="toggle" data-id="${i.id}"><span class="item-name">${esc(i.name)}</span><br><span class="item-sub">${withMe.has(i.id) ? '<strong>Avec moi</strong> · ' : ''}${esc([CATS[i.cat].label, i.code, i.depot ? 'Stock ' + i.depot : '', shot ? 'photo prise' : ''].filter(Boolean).join(' · '))}</span></button>
         ${side}
       </div>`;
-    }).join('') || `<p class="muted pad-s">${dep === 'sel' ? 'Rien de choisi pour l\'instant.' : 'Aucun matériel ici.'}</p>`)
+    }).join('') || `<p class="muted pad-s">${dep === 'sel' ? 'Rien de choisi pour l\'instant.' : dep === 'moi' ? 'Rien d\'autre avec vous ne correspond.' : 'Aucun matériel ici.'}</p>`)
       : '<p class="banner info">Aucun matériel enregistré. Ajoutez-en d\'abord dans l\'onglet Matériel.</p>';
     $('[data-p="save"]', sh).textContent = `Enregistrer (${draft.size})`;
   };
@@ -1286,18 +1291,17 @@ function openPicker(s) {
     const b = e.target.closest('[data-p]'); if (!b) return;
     const id = b.dataset.id, it = S.items.find(i => i.id === id);
     switch (b.dataset.p) {
-      case 'dep': dep = b.dataset.d; if (dep !== 'all' && dep !== 'sel') { S.settings.lastDepot = dep; save(); } break;
+      case 'dep': dep = b.dataset.d; if (!anyDep()) { S.settings.lastDepot = dep; save(); } break;
       case 'cat': cat = b.dataset.c; break;
       case 'toggle': {
         const old = active.find(l => l.itemId === id);
-        if (draft.has(id)) { draft.delete(id); photos.forEach(p => p.items.delete(id)); } else add(it, old ? old.qty : it.qty);
+        if (draft.has(id)) { draft.delete(id); photos.forEach(p => p.items.delete(id)); } else add(it, old ? old.qty : withMe.get(id) || it.qty);
         break;
       }
       case 'minus': draft.get(id) <= 1 ? draft.delete(id) : draft.set(id, draft.get(id) - 1); break;
       case 'plus': draft.set(id, draft.get(id) + 1); break;
       case 'mine':
-        for (const x of mine) add(x.item, x.moi);
-        b.remove(); toast(`${mine.length} matériel(s) repris de ce que vous avez avec vous.`);
+        { const list = mineLeft(); for (const i of list) add(i, withMe.get(i.id)); toast(`${list.length} matériel(s) repris de ce que vous avez avec vous.`); }
         break;
       case 'scan': {
         // Scan à la chaîne : chaque étiquette lue ajoute son matériel, le scanner reste ouvert.
@@ -1305,7 +1309,7 @@ function openPicker(s) {
         await openScanner('Passez les étiquettes une à une devant la caméra.', { onCode: async code => {
           let f = findByCode(code);
           if (!f) {
-            const pick = await pickItemFor(code, S.items.filter(i => dep === 'all' || dep === 'sel' || (i.depot || '') === dep), 'Touchez le matériel sur lequel cette étiquette est collée : elle sera reconnue toute seule ensuite.');
+            const pick = await pickItemFor(code, S.items.filter(i => anyDep() || (i.depot || '') === dep), 'Touchez le matériel sur lequel cette étiquette est collée : elle sera reconnue toute seule ensuite.');
             if (!pick) return 'Étiquette ignorée. Passez la suivante.';
             linkCode(pick, code); f = pick;
           }
@@ -1329,7 +1333,7 @@ function openPicker(s) {
         catch (err) { return toast('Photo non enregistrée : le stockage du téléphone est plein.'); }
         photos.push(p);
         // Avec la clé d'analyse, l'IA lit les étiquettes et propose les matériels ; sinon on les coche à la main.
-        const pool = S.items.filter(i => dep === 'all' || dep === 'sel' || (i.depot || '') === dep);
+        const pool = S.items.filter(i => anyDep() || (i.depot || '') === dep);
         const res = typeof aiIdentify === 'function' ? await aiIdentify(shot.data, pool) : 'manual';
         if (res === 'manual') { cur = p; toast('Cochez maintenant les matériels visibles sur la photo.', 4500); }
         else if (res && res.length) { for (const iid of res) { const item = S.items.find(i => i.id === iid); if (item) { add(item); p.items.add(iid); } } toast(`${res.length} matériel(s) ajouté(s) depuis la photo.`); }
